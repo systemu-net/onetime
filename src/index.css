@@ -52,6 +52,16 @@ span {
   display: inline-block;
 }
 
+/* The rule above (from the original marketing template) makes every span and
+ * link an inline-block, which swallows leading spaces and stops text wrapping
+ * mid-phrase. The campaign surfaces opt out with the `tly-ui` class.
+ * `:where()` keeps specificity at element level, so any Tailwind display
+ * utility (inline-flex, block, hidden…) still wins. */
+:where(.tly-ui) a,
+:where(.tly-ui) span {
+  display: inline;
+}
+
 img {
   max-width: 100%;
 }
@@ -124,12 +134,6 @@ h2 {
   align-items: center;
   justify-content: space-between;
   position: relative;
-}
-
-.header .logo img {
-  width: 200px;
-  transform: translateX(-25%);
-  vertical-align: middle;
 }
 
 .header .menu-icons button {
@@ -654,5 +658,25 @@ input.error-input::placeholder {
 
   .footer .footer__links .social--links {
     align-items: flex-start;
+  }
+}
+
+/* Links page: the row you just came back from (side panel closed) or just made. */
+@keyframes tly-row-flash {
+  0% {
+    background-color: rgba(124, 58, 237, 0.16);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.tly-row-flash {
+  animation: tly-row-flash 1s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tly-row-flash {
+    animation: none;
   }
 }

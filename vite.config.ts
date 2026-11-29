@@ -61,7 +61,9 @@ const DEV_BACKEND_ORIGIN = new URL(DEV_BACKEND).origin;
 // The levelcode app uses relative URLs (api.ts API_BASE=""), so its calls flow here;
 // the thin.ly app uses absolute URLs and is unaffected.
 const devProxy = Object.fromEntries(
-  ["/api", "/users", ...AI_SERVER_PREFIXES].map((prefix) => [
+  // /media-dev: creator-page photos from the backend's local folder (no CDN in dev).
+  // /uploads: avatars, QR codes and page images, kept on the backend's machine in dev.
+  ["/api", "/users", "/media-dev", "/uploads", ...AI_SERVER_PREFIXES].map((prefix) => [
     prefix,
     {
       target: DEV_BACKEND,

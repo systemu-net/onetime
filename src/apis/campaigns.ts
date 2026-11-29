@@ -5,6 +5,7 @@ import type {
     CampaignState,
     CampaignUpdatePayload,
 } from "@/types/campaigns";
+import { announcePlanLimit, type PlanLimit } from "@/utils/planLimit";
 import { API_URL } from "./config";
 
 function inferCampaignType(
@@ -44,6 +45,7 @@ function mapCampaign(raw: Record<string, unknown>): Campaign {
     state: (raw.state as CampaignState) ?? "active",
     accentColor: (raw.accent_color as string) ?? "#7c3aed",
     isDefault: (raw.default as boolean) ?? false,
+    guided: (raw.guided as boolean) ?? false,
     linksCount: (raw.links_count as number) ?? linksRaw.length,
     totalClicks:
       (raw.total_clicks as number) ??
@@ -81,7 +83,12 @@ async function req<T>(
       error?: string;
       message?: string;
       errors?: string[];
+      upgrade?: boolean;
     };
+    // A plan limit: open the upgrade window with the plan that fits.
+    if (response.status === 429 && errorData.upgrade && errorData.error) {
+      announcePlanLimit(data as PlanLimit);
+    }
     const message =
       errorData.error ??
       errorData.message ??

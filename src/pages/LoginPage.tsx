@@ -1,17 +1,13 @@
-import Authentication, { LOGIN } from '../components/Authentication'
-import Boost from '../components/Boost'
-import Footer from '../components/Footer'
-import Header from '../components/Header'
+// Sign in, in the site's current look: the form in one card.
+import AuthLayout from '../components/auth/AuthLayout';
+import Authentication, { LOGIN } from '../components/Authentication';
 
 const LoginPage = () => {
   return (
-    <>
-      <Header />
+    <AuthLayout>
       <Authentication pageType={LOGIN} />
-      <Boost />
-      <Footer />
-    </>
-  )
-}
+    </AuthLayout>
+  );
+};
 
-export default LoginPage
+export default LoginPage;

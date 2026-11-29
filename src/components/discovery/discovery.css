@@ -1,0 +1,94 @@
+/* Search and a #tag's page (CREATOR_PAGES.md, Phase 6). Inside .tlp, so the page's
+   own colours and type apply. */
+
+/* The footer stays at the bottom of a short page. */
+.tlp-discovery { display: flex; flex-direction: column; }
+.tlp-discovery > .tlp-body { flex: 1 0 auto; width: 100%; }
+
+/* ── A tag's page ───────────────────────────────────────────────────────── */
+.tlp-tagpage { max-width: 975px; margin: 0 auto; container-type: inline-size; }
+.tlp-tag-head { display: flex; align-items: center; gap: clamp(16px, 5vw, 44px); padding: 0 clamp(4px, 3vw, 40px) clamp(22px, 4vw, 40px); }
+.tlp-tag-mark {
+  flex: none; width: clamp(72px, 18vw, 140px); aspect-ratio: 1; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-3); color: var(--accent-d);
+}
+.tlp-tag-mark svg { width: 40%; height: 40%; stroke-width: 2.25; }
+.tlp-tag-who { min-width: 0; }
+.tlp-tag-title {
+  margin: 0; font-family: var(--font-display); font-weight: 800; letter-spacing: -0.02em;
+  font-size: clamp(24px, 5.5vw, 38px); line-height: 1.1; color: var(--ink-1); overflow-wrap: anywhere;
+}
+.tlp-tag-count { margin: 8px 0 0; font-size: 15px; color: var(--ink-3); }
+.tlp-tag-count b { color: var(--ink-1); font-weight: 700; }
+.tlp-inline-link {
+  display: inline; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--accent-d); text-decoration: none;
+}
+.tlp-inline-link:hover { text-decoration: underline; }
+
+/* Whose post it is, on hover, at the tile's foot. */
+.tlp-tile-counts .tlp-tile-by {
+  position: absolute; left: 10px; right: 10px; bottom: 9px; display: block;
+  font: 600 13px/1.25 var(--font-sans); text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* #tags in captions and comments are links now. */
+a.tlp-tag { display: inline; }
+a.tlp-tag:hover { text-decoration: underline; }
+
+/* ── Search ─────────────────────────────────────────────────────────────── */
+.tlp-search { max-width: 640px; margin: 0 auto; }
+.tlp-search-field { position: relative; display: flex; align-items: center; }
+.tlp-search-icon { position: absolute; left: 18px; color: var(--ink-3); pointer-events: none; }
+.tlp-search-input {
+  width: 100%; height: 52px; padding: 0 48px; border-radius: 999px;
+  border: 1px solid var(--line-1); background: #fff; color: var(--ink-1);
+  font: 500 16px/1 var(--font-sans); box-shadow: var(--shadow-bento-sm);
+  outline: none; -webkit-appearance: none; appearance: none;
+}
+.tlp-search-input::placeholder { color: var(--ink-4); }
+.tlp-search-input::-webkit-search-cancel-button { display: none; }
+.tlp-search-input:focus { border-color: var(--violet-500); box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet-500) 18%, transparent); }
+.tlp-search-clear {
+  position: absolute; right: 9px; width: 34px; height: 34px; border: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--ink-3); cursor: pointer;
+}
+.tlp-search-clear:hover { background: rgba(15, 15, 23, 0.06); color: var(--ink-1); }
+.tlp-search-clear:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 1px; }
+.tlp-search-hint { margin: 10px 18px 0; font-size: 13px; color: var(--ink-3); }
+
+.tlp-search-section { margin-top: 28px; }
+.tlp-search-h {
+  margin: 0 10px 8px; font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-4);
+}
+.tlp-search-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tlp-search-row {
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px;
+  color: inherit; text-decoration: none;
+}
+a.tlp-search-row:hover { background: rgba(15, 15, 23, 0.045); }
+a.tlp-search-row:focus-visible { outline: 2px solid var(--violet-500); outline-offset: -2px; }
+.tlp-search-row .tlp-person-who b { font-size: 14.5px; }
+.tlp-search-verified { display: inline; margin-left: 4px; vertical-align: -2px; color: var(--violet-500); }
+.tlp-search-hash {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-1); background: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+  font: 700 18px/1 var(--font-display); color: var(--ink-2);
+}
+.tlp-search-row--skel span:first-child { flex: none; width: 44px; height: 44px; border-radius: 50%; }
+.tlp-search-row--skel span:last-child { height: 14px; width: 46%; border-radius: 7px; }
+.tlp-search-none { margin: 28px 10px 0; font-size: 14px; color: var(--ink-3); }
+
+.tlp-search-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 4px; }
+.tlp-search-chip {
+  display: inline-flex; align-items: baseline; gap: 6px; padding: 9px 15px; border-radius: 999px;
+  border: 1px solid var(--line-1); background: #fff; color: var(--ink-1); text-decoration: none;
+  font-size: 14px; font-weight: 600;
+}
+.tlp-search-chip span { font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
+.tlp-search-chip:hover { border-color: var(--ink-4); }
+.tlp-search-chip:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 2px; }

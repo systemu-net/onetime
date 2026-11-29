@@ -1,11 +1,17 @@
 import { useNavigate } from 'react-router-dom';
 import { REGISTER_ROUTE } from '../routes';
+import { claimSearch } from '../utils/handles';
 
-const Boost = () => {
+interface BoostProps {
+  /** On the register page: the @name being claimed (?handle=), kept so "Get Started" doesn't drop it. */
+  claimHandle?: string | null;
+}
+
+const Boost = ({ claimHandle = null }: BoostProps) => {
   const navigate = useNavigate();
 
   const handleClick = () => {
-    navigate(REGISTER_ROUTE, { state: { focusEmail: true } });
+    navigate(`${REGISTER_ROUTE}${claimHandle ? claimSearch(claimHandle) : ''}`, { state: { focusEmail: true } });
   };
 
   return (

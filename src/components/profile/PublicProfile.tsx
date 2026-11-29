@@ -1,34 +1,36 @@
 /**
- * PublicProfile — the thin.ly/@handle "digital business card".
+ * PublicProfile: a creator's page at thin.ly/@handle.
  *
- * An editorial, awwwards-leaning presence page: oversized display type, a serif
- * lead, a governed-trust marquee, and refined link rows — built on the thin.ly
- * design tokens. The SINGLE renderer used by both the public page and the owner
- * editor's live preview, so the two can't drift. Scales via container queries,
- * so it looks right full-width or inside the editor's narrow preview frame.
+ * The hero card (a wide cover photo with the profile photo on its lower edge,
+ * LinkedIn-style, then who they are) and a calm divider; then the page's sections. On
+ * wide screens posts and links sit in the main column, with Support,
+ * Membership and recent supporters in a column on the right that stays in
+ * view (CREATOR_PAGES.md §1). On phones it's one column, and a bar at the
+ * bottom opens Support and Membership in a sheet.
  *
- * Phase 1+2 scope: Follow / Message / followers are Phase 3 (seams marked).
+ * The caller decides what each slot holds (see pageSections.ts), including
+ * its owner's edit controls; this file only lays the page out. Sizes follow
+ * container queries.
  */
-import { API_URL, SHORT_URL } from "@/apis/config";
+import { API_URL } from "@/apis/config";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useStickyColumn } from "@/hooks/useStickyColumn";
 import { PLANS_ROUTE } from "@/routes";
 import type { Accent, ProfileLinkRow, ProfileSocials } from "@/types";
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  BadgeCheck,
-  CalendarDays,
-  Check,
-  Crown,
-  Globe,
-  MapPin,
-  Share2,
-  ShieldCheck,
-} from "lucide-react";
-import { type CSSProperties, type MouseEvent, useRef, useState } from "react";
+import type { PageCoverPhoto } from "@/types/posts";
+import { ArrowDownRight, BadgeCheck, CalendarDays, Check, Crown, Globe, MapPin, Share2, ShieldCheck } from "lucide-react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { FaGlobe } from "react-icons/fa6";
 import { Link as RouterLink } from "react-router-dom";
 
+import { formatCount, initials, visibleLinks, yearFrom } from "./format";
+import { accentStyle, onCloseSupportSheet, onRevealSection, type PageSection, TWO_COLUMNS } from "./layout";
+import LinksSection from "./LinksSection";
+import type { PageTab } from "./pageSections";
+import ProfileCover from "./ProfileCover";
 import { SOCIAL_PLATFORM_MAP, SOCIAL_PLATFORMS, socialHref } from "./socialPlatforms";
+import SupportBar from "./SupportBar";
+import SupportSheet from "./SupportSheet";
 import "./profile.css";
 
 export type ProfileView = {
@@ -42,124 +44,153 @@ export type ProfileView = {
   socials?: ProfileSocials;
   social_order?: string[];
   avatar_url?: string | null;
+  cover_photo?: PageCoverPhoto | null;
   created_at?: string;
   links?: ProfileLinkRow[];
 };
 
-const TONES: Accent[] = ["lilac", "mint", "coral", "peach", "sun", "sky"];
+/** The owner's editors, in their places in the hero. `cover` stands in for
+ * the whole cover, with its own controls (and the page's colour) on it. */
+export type HeroEdit = Partial<Record<"name" | "bio" | "details" | "socials" | "avatar" | "cover", ReactNode>>;
 
-function initials(text: string): string {
-  const cleaned = text.replace(/[^a-zA-Z0-9 ]/g, " ").trim();
-  const parts = cleaned.split(/\s+/).filter(Boolean);
-  const letters =
-    parts.length >= 2 ? parts[0][0] + parts[1][0] : cleaned.slice(0, 2);
-  return letters.toUpperCase() || "@";
-}
-function toneFor(key: string): Accent {
-  const seed = (key.charCodeAt(0) || 0) + key.length;
-  return TONES[seed % TONES.length];
-}
-function formatCount(n: number): string {
-  return n >= 1000 ? `${(n / 1000).toFixed(1).replace(".0", "")}k` : `${n}`;
-}
-function yearFrom(iso?: string): string | null {
-  if (!iso) return null;
-  const y = new Date(iso).getFullYear();
-  return Number.isFinite(y) ? `${y}` : null;
-}
-function num(n: number): string {
-  return n < 10 ? `0${n}` : `${n}`;
-}
-// Always route through the thin.ly short URL so the click is tracked (the
-// /:lookup_code redirect logs it, then forwards) — never the raw long URL.
-function shortUrlFor(slug: string): string {
-  return `${SHORT_URL}/${slug}`;
-}
+const SECTIONS: PageSection[] = ["support", "members", "links"];
 
-function Sparkline({ data, accent }: { data: number[]; accent: Accent }) {
-  // Hide entirely when there's no recent traffic — empty bars read as noise.
-  if (!data?.length || data.every((v) => v === 0)) return null;
-  const peak = Math.max(1, ...data);
-  return (
-    <div className="tlp-spark" aria-hidden>
-      {data.map((v, i) => (
-        <span
-          key={i}
-          style={{
-            height: `${Math.max(6, (v / peak) * 100)}%`,
-            background: `var(--${accent}-d)`,
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function LinkRow({
-  link,
-  index,
-  pinned,
-}: {
-  link: ProfileLinkRow;
-  index: number;
-  pinned?: boolean;
-}) {
-  const tone = toneFor(link.slug || link.title);
-  return (
-    <a
-      className={`tlp-row${pinned ? " tlp-row--pinned" : ""}`}
-      href={shortUrlFor(link.slug)}
-      target="_blank"
-      rel="noopener noreferrer"
-      style={{ "--row-accent": `var(--${tone}-d)` } as CSSProperties}
-    >
-      <span className="tlp-row-index">{num(index)}</span>
-      <span className="tlp-row-body">
-        <span className="tlp-row-title">
-          {pinned && (
-            <Crown
-              className="tlp-row-crown"
-              size={16}
-              fill="currentColor"
-              aria-label="Pinned"
-            />
-          )}
-          {link.title}
-        </span>
-        <span className="tlp-row-slug">
-          thin.ly/<b>{link.slug}</b>
-          {link.tag && <em className="tlp-row-tag">{link.tag}</em>}
-        </span>
-      </span>
-      <Sparkline data={link.spark} accent={tone} />
-      <span className="tlp-row-clicks">
-        <b>{formatCount(link.clicks)}</b>
-        <i>clicks</i>
-      </span>
-      <span className="tlp-row-go">
-        <ArrowUpRight size={18} strokeWidth={2} />
-      </span>
-    </a>
-  );
+function hashSection(): PageSection | null {
+  if (typeof window === "undefined") return null;
+  const section = window.location.hash.replace("#", "") as PageSection;
+  return SECTIONS.includes(section) ? section : null;
 }
 
 export default function PublicProfile({
   profile,
-  narrow = false,
   promptVerify = false,
+  posts,
+  highlights,
+  postsCount,
+  tabs,
+  defaultTab,
+  links,
+  support,
+  members,
+  wall,
+  supportLabel,
+  joinLabel,
+  barLabel,
+  openOnLoad = null,
+  extraActions,
+  edit,
+  follow,
+  followersCount,
+  onFollowersClick,
 }: {
   profile: ProfileView;
-  narrow?: boolean;
-  // Owner-editing context: when the profile isn't verified yet, show a clickable
-  // "Get verified" pill next to the name (X-style) that routes to the plans page.
+  /** "Get verified" beside the name, for the owner. */
   promptVerify?: boolean;
+  /** The Posts tab: the grid. */
+  posts?: ReactNode;
+  /** The highlights row, above the tabs in the calm divider's place. None: the divider. */
+  highlights?: ReactNode;
+  postsCount?: number;
+  /** Which tabs show, in order (pageSections.ts). Without, Posts when given, then Links. */
+  tabs?: PageTab[];
+  defaultTab?: PageTab;
+  /** Replaces the Links tab's content (the owner's editable list). */
+  links?: ReactNode;
+  /** The right column (a sheet on phones): Support, then Membership… */
+  support?: ReactNode;
+  members?: ReactNode;
+  /** …then recent supporters (under Links on phones). */
+  wall?: ReactNode;
+  supportLabel?: string | null;
+  joinLabel?: string | null;
+  /** The phone's bottom bar; none without it. */
+  barLabel?: string | null;
+  /** Bring this section into view on arrival (back from checkout, say). */
+  openOnLoad?: PageSection | null;
+  /** More buttons after the hero's actions: the "…" menu with Report and Block. */
+  extraActions?: ReactNode;
+  /** The owner's editors, each in its place in the hero (owner/HeroEdits.tsx). */
+  edit?: HeroEdit;
+  /** Phase 4: Follow, the visitor's main button (Share steps back beside it). */
+  follow?: ReactNode;
+  /** null or absent when the page hides it. */
+  followersCount?: number | null;
+  /** The owner's list of who follows them. */
+  onFollowersClick?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [qrOk, setQrOk] = useState(true);
   const heroRef = useRef<HTMLElement>(null);
+  const sideRef = useRef<HTMLElement>(null);
+  const wide = useMediaQuery(TWO_COLUMNS);
 
-  // Cursor-follow spotlight (desktop hover) — sets CSS vars on the hero node
-  // directly so we don't re-render on every pointer move.
+  const tabList: PageTab[] = tabs ?? (posts !== undefined ? ["posts", "links"] : ["links"]);
+  const [tab, setTab] = useState<PageTab>(() =>
+    hashSection() === "links" ? "links" : defaultTab && tabList.includes(defaultTab) ? defaultTab : (tabList[0] ?? "links"),
+  );
+  const active: PageTab = tabList.includes(tab) ? tab : (tabList[0] ?? "links");
+
+  const hasSide = Boolean(support || members || wall);
+  const hasSheet = Boolean(support || members);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const pending = useRef<{ section: PageSection; focusId?: string } | null>(null);
+  useStickyColumn(sideRef, wide && hasSide);
+
+  /** Scroll to a section (wide screens) or open the sheet at it (phones). */
+  const reveal = useCallback(
+    (section: PageSection, focusId?: string) => {
+      if (section === "links") {
+        setTab("links");
+        requestAnimationFrame(() => document.getElementById("links")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        return;
+      }
+      if (wide || !hasSheet) {
+        const target = document.getElementById(focusId ?? section) ?? document.getElementById("support");
+        target?.scrollIntoView({ behavior: "smooth", block: focusId ? "center" : "start" });
+        if (focusId) (document.getElementById(focusId) as HTMLElement | null)?.focus({ preventScroll: true });
+        return;
+      }
+      pending.current = { section, focusId };
+      setSheetOpen(true);
+    },
+    [wide, hasSheet],
+  );
+
+  // Inside the opened sheet: go to what was asked for.
+  const onSheetOpened = () => {
+    const want = pending.current;
+    pending.current = null;
+    if (!want) return;
+    if (want.section === "members") document.getElementById("members")?.scrollIntoView({ block: "start" });
+    if (want.focusId) (document.getElementById(want.focusId) as HTMLElement | null)?.focus();
+  };
+
+  // Cards and links ask for sections by name (#support, #members, #links,
+  // or a signal from a card such as the wall's "Add a message").
+  useEffect(() => onRevealSection(reveal), [reveal]);
+  useEffect(() => onCloseSupportSheet(() => setSheetOpen(false)), []);
+  useEffect(() => {
+    const onHash = () => {
+      const section = hashSection();
+      if (section) reveal(section);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [reveal]);
+
+  // On arrival: a section asked for in the address, or by the page (back from checkout).
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (arrived.current) return;
+    arrived.current = true;
+    const section = openOnLoad ?? hashSection();
+    if (section) window.setTimeout(() => reveal(section), 250);
+    // Only on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Cursor-follow spotlight on the hero (desktop hover), set on the node
+  // directly so pointer moves don't re-render.
   const onHeroMove = (e: MouseEvent<HTMLElement>) => {
     const el = heroRef.current;
     if (!el) return;
@@ -169,36 +200,23 @@ export default function PublicProfile({
   };
 
   const qrSrc = `${API_URL}/api/v1/profiles/${encodeURIComponent(profile.handle)}/qr`;
-
-  const accent = profile.accent || "violet";
   const name = profile.display_name?.trim() || profile.handle;
-  // Scale the display size down for long names so they don't overflow / break
-  // mid-word (e.g. a long single-word handle). cqi keeps it responsive.
-  const nameLen = name.length;
+  // Long names step down in size so they don't overflow or break mid-word.
   const nameSize =
-    nameLen <= 8
+    name.length <= 8
       ? "clamp(40px, 12cqi, 82px)"
-      : nameLen <= 13
+      : name.length <= 13
         ? "clamp(34px, 9.5cqi, 60px)"
-        : nameLen <= 20
+        : name.length <= 20
           ? "clamp(28px, 7cqi, 46px)"
           : "clamp(24px, 5.5cqi, 38px)";
   const joined = yearFrom(profile.created_at);
   const website = profile.website?.replace(/^https?:\/\//, "") || null;
 
-  const live = (profile.links ?? []).filter(
-    (l) => l.visible !== false && l.state === "active",
-  );
-  // All pinned links float to the top (each marked with a golden crown); order
-  // is otherwise preserved.
-  const ordered = [
-    ...live.filter((l) => l.pinned),
-    ...live.filter((l) => !l.pinned),
-  ];
+  const live = visibleLinks(profile.links);
   const totalClicks = live.reduce((sum, l) => sum + (l.clicks || 0), 0);
 
-  // Present socials, ordered by the owner's saved order (social_order), with any
-  // remaining platforms appended in the canonical order.
+  // Socials in the owner's order, any others after in the usual order.
   const socialKeyOrder = [
     ...(profile.social_order ?? []),
     ...SOCIAL_PLATFORMS.map((p) => p.key).filter((k) => !(profile.social_order ?? []).includes(k)),
@@ -222,224 +240,268 @@ export default function PublicProfile({
       .catch(() => {});
   };
 
+  const linksPanel = (
+    <>
+      {links ?? <LinksSection links={live} />}
+      {!wide && wall}
+    </>
+  );
+  const main = (
+    <div className="tlp-main">
+      {tabList.length > 1 && (
+        <div className="tlp-tabs" role="tablist" aria-label="Page sections">
+          {tabList.map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              id={`tlp-tab-${key}`}
+              aria-controls={`tlp-panel-${key}`}
+              className="tlp-tab"
+              aria-selected={active === key}
+              onClick={() => setTab(key)}
+            >
+              {key === "posts" ? (
+                <>
+                  Posts {postsCount ? <b>{formatCount(postsCount)}</b> : null}
+                </>
+              ) : (
+                "Links"
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        role={tabList.length > 1 ? "tabpanel" : undefined}
+        id={`tlp-panel-${active}`}
+        aria-labelledby={tabList.length > 1 ? `tlp-tab-${active}` : undefined}
+      >
+        {active === "posts" ? (
+          <>
+            {posts}
+            {/* No Links tab on this page: the wall follows the posts on phones. */}
+            {!wide && !tabList.includes("links") && wall}
+          </>
+        ) : (
+          linksPanel
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div
-      className={`tlp tlp-profile${narrow ? " tlp-profile--narrow" : ""}`}
-      style={
-        (accent.startsWith("#")
-          ? {
-              // Custom hex from the color wheel — derive a light tint + dark shade.
-              "--accent": accent,
-              "--accent-3": `color-mix(in srgb, ${accent} 14%, #fff)`,
-              "--accent-d": `color-mix(in srgb, ${accent} 72%, #000)`,
-            }
-          : {
-              "--accent": `var(--${accent})`,
-              "--accent-3": `var(--${accent}-3)`,
-              "--accent-d": `var(--${accent}-d)`,
-            }) as CSSProperties
-      }
+      className={`tlp tlp-profile${!wide && barLabel && hasSheet ? " tlp-profile--bar" : ""}`}
+      style={accentStyle(profile.accent)}
     >
       <div className="tlp-grain" aria-hidden />
 
-      {/* ── Hero ── */}
+      {/* ── Hero: the cover with the profile photo on its lower edge, then who they are ── */}
       <header className="tlp-hero" ref={heroRef} onMouseMove={onHeroMove}>
         <div className="tlp-hero-spot" aria-hidden />
-        <div className="tlp-hero-top">
-          <span className="tlp-eyebrow tlp-status">
-            <span className="tlp-dot" /> thin.ly profile
-          </span>
-        </div>
+        {edit?.cover ?? <ProfileCover photo={profile.cover_photo} />}
 
-        <div className="tlp-hero-grid">
-          <div className="tlp-hero-text">
-            <div className="tlp-eyebrow tlp-role">
-              // link-in-bio · governed presence
-            </div>
-            <div className="tlp-name-row">
-              <h1 className="tlp-name" style={{ fontSize: nameSize }}>
-                {name}
-              </h1>
-              {profile.verified ? (
-                <BadgeCheck className="tlp-verified" aria-label="Verified" />
-              ) : promptVerify ? (
-                <RouterLink
-                  to={PLANS_ROUTE}
-                  className="tlp-getverified"
-                  title="Get the blue verified badge"
-                >
-                  <BadgeCheck size={15} /> Get verified
-                </RouterLink>
-              ) : null}
-            </div>
-            <a
-              className="tlp-handle"
-              href={shareUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              thin.ly/<b>@{profile.handle}</b>
-            </a>
-            {profile.bio && <p className="tlp-lead">{profile.bio}</p>}
-
-            {(website || profile.location || joined) && (
-              <div className="tlp-meta">
-                {website && (
-                  <a
-                    className="tlp-meta-item"
-                    href={`https://${website}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Globe size={14} /> {website}
-                  </a>
-                )}
-                {profile.location && (
-                  <span className="tlp-meta-item">
-                    <MapPin size={14} /> {profile.location}
-                  </span>
-                )}
-                {joined && (
-                  <span className="tlp-meta-item">
-                    <CalendarDays size={14} /> Joined {joined}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {socials.length > 0 && (
-              <div className="tlp-socials">
-                <div className="tlp-socials-row">
-                  {socials.map(([key, value]) => {
-                    const platform = SOCIAL_PLATFORM_MAP[key];
-                    const Icon = platform?.Icon ?? FaGlobe;
-                    return (
-                      <a
-                        key={key}
-                        className="tlp-social-chip"
-                        href={socialHref(key, value)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={platform?.label ?? key}
-                      >
-                        <Icon size={17} />
-                      </a>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="tlp-actions">
-              {/* Phase 3: Follow / Message land here. */}
-              <button
-                type="button"
-                className="tlp-btn tlp-btn--accent"
-                onClick={onShare}
-              >
-                {copied ? <Check size={16} /> : <Share2 size={16} />}
-                {copied ? "Copied" : "Share"}
-              </button>
-              {live.length > 0 && (
-                <a className="tlp-btn tlp-btn--ghost" href="#links">
-                  View links <ArrowDownRight size={16} />
-                </a>
+        <div className="tlp-hero-body">
+          <div className="tlp-avatar-ring tlp-hero-avatar">
+            <div className="tlp-avatar-gap">
+              {profile.avatar_url ? (
+                <img className="tlp-avatar-img" src={profile.avatar_url} alt={name} />
+              ) : (
+                <span className="tlp-avatar-mono">{initials(name)}</span>
               )}
             </div>
-
-            <div className="tlp-stats">
-              <span className="tlp-stat">
-                <b>{live.length}</b>
-                <i>Links</i>
-              </span>
-              <span className="tlp-stat">
-                <b>{formatCount(totalClicks)}</b>
-                <i>Clicks</i>
-              </span>
-              {/* Phase 3: Followers / Following. */}
-            </div>
+            {edit?.avatar}
           </div>
 
-          <div className="tlp-hero-aside">
-            <div className="tlp-avatar-ring">
-              <div className="tlp-avatar-gap">
-                {profile.avatar_url ? (
-                  <img
-                    className="tlp-avatar-img"
-                    src={profile.avatar_url}
-                    alt={name}
-                  />
-                ) : (
-                  <span className="tlp-avatar-mono">{initials(name)}</span>
+          <div className="tlp-hero-grid">
+            <div className="tlp-hero-text">
+              <div className="tlp-name-row">
+                <h1 className="tlp-name" style={{ fontSize: nameSize }}>
+                  {edit?.name ?? name}
+                </h1>
+                {profile.verified ? (
+                  <BadgeCheck className="tlp-verified" aria-label="Verified" />
+                ) : promptVerify ? (
+                  <RouterLink to={PLANS_ROUTE} className="tlp-getverified" title="Get the blue verified badge">
+                    <BadgeCheck size={15} /> Get verified
+                  </RouterLink>
+                ) : null}
+              </div>
+              <a className="tlp-handle" href={shareUrl} target="_blank" rel="noopener noreferrer">
+                thin.ly/<b>@{profile.handle}</b>
+              </a>
+              {edit?.bio ?? (profile.bio && <p className="tlp-lead">{profile.bio}</p>)}
+
+              {edit?.details ??
+                ((website || profile.location || joined) && (
+                  <div className="tlp-meta">
+                    {website && (
+                      <a className="tlp-meta-item" href={`https://${website}`} target="_blank" rel="noopener noreferrer">
+                        <Globe size={14} /> {website}
+                      </a>
+                    )}
+                    {profile.location && (
+                      <span className="tlp-meta-item">
+                        <MapPin size={14} /> {profile.location}
+                      </span>
+                    )}
+                    {joined && (
+                      <span className="tlp-meta-item">
+                        <CalendarDays size={14} /> Joined {joined}
+                      </span>
+                    )}
+                  </div>
+                ))}
+
+              {(socials.length > 0 || edit?.socials) && (
+                <div className="tlp-socials">
+                  <div className="tlp-socials-row">
+                    {socials.map(([key, value]) => {
+                      const platform = SOCIAL_PLATFORM_MAP[key];
+                      const Icon = platform?.Icon ?? FaGlobe;
+                      return (
+                        <a
+                          key={key}
+                          className="tlp-social-chip"
+                          href={socialHref(key, value)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={platform?.label ?? key}
+                        >
+                          <Icon size={17} />
+                        </a>
+                      );
+                    })}
+                    {edit?.socials}
+                  </div>
+                </div>
+              )}
+
+              <div className="tlp-actions">
+                {follow}
+                <button type="button" className={follow ? "tlp-btn tlp-btn--ghost" : "tlp-btn tlp-btn--accent"} onClick={onShare}>
+                  {copied ? <Check size={16} /> : <Share2 size={16} />}
+                  {copied ? "Copied" : "Share"}
+                </button>
+                {supportLabel && (
+                  <button type="button" className="tlp-btn tlp-btn--ghost" onClick={() => reveal("support")}>
+                    {supportLabel}
+                  </button>
                 )}
+                {joinLabel && (
+                  <button type="button" className="tlp-btn tlp-btn--ghost" onClick={() => reveal("members")}>
+                    <Crown size={16} /> {joinLabel}
+                  </button>
+                )}
+                {active === "posts" && live.length > 0 && (
+                  <button type="button" className="tlp-btn tlp-btn--ghost" onClick={() => reveal("links")}>
+                    View links <ArrowDownRight size={16} />
+                  </button>
+                )}
+                {extraActions}
+              </div>
+
+              <div className="tlp-stats">
+                {postsCount !== undefined && (
+                  <span className="tlp-stat">
+                    <b>{formatCount(postsCount)}</b>
+                    <i>Posts</i>
+                  </span>
+                )}
+                {typeof followersCount === "number" &&
+                  (onFollowersClick ? (
+                    <button
+                      type="button"
+                      className="tlp-stat tlp-stat--button"
+                      onClick={onFollowersClick}
+                      aria-label={`${followersCount} ${followersCount === 1 ? "follower" : "followers"}: see who`}
+                    >
+                      <b>{formatCount(followersCount)}</b>
+                      <i>{followersCount === 1 ? "Follower" : "Followers"}</i>
+                    </button>
+                  ) : (
+                    <span className="tlp-stat">
+                      <b>{formatCount(followersCount)}</b>
+                      <i>{followersCount === 1 ? "Follower" : "Followers"}</i>
+                    </span>
+                  ))}
+                <span className="tlp-stat">
+                  <b>{live.length}</b>
+                  <i>Links</i>
+                </span>
+                <span className="tlp-stat">
+                  <b>{formatCount(totalClicks)}</b>
+                  <i>Clicks</i>
+                </span>
               </div>
             </div>
 
-            {!narrow && qrOk && (
-              <div className="tlp-qr">
-                <img
-                  src={qrSrc}
-                  alt={`QR code for thin.ly/@${profile.handle}`}
-                  loading="lazy"
-                  onError={() => setQrOk(false)}
-                />
-                <span className="tlp-eyebrow">Scan to connect</span>
+            {qrOk && (
+              <div className="tlp-hero-aside">
+                <div className="tlp-qr">
+                  <img src={qrSrc} alt={`QR code for thin.ly/@${profile.handle}`} loading="lazy" onError={() => setQrOk(false)} />
+                  <span className="tlp-eyebrow">Scan to connect</span>
+                </div>
               </div>
             )}
           </div>
         </div>
       </header>
 
-      {/* ── Governed-trust marquee ── */}
-      <div className="tlp-marquee" aria-hidden>
-        <div className="tlp-marquee-track">
-          {Array.from({ length: 2 }).map((_, k) => (
-            <span key={k} className="tlp-marquee-group">
-              {[
-                "Governed",
-                "Checked",
-                "Safe to click",
-                "Verified",
-                "No dead links",
-                "Built on thin.ly",
-              ].map((w) => (
-                <span key={w}>
-                  {w} <i>✦</i>
-                </span>
-              ))}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Links ── */}
-      <section className="tlp-links-section" id="links">
-        <div className="tlp-section-head">
-          <h2 className="tlp-section-title">Links</h2>
-          <span className="tlp-eyebrow">
-            {live.length} {live.length === 1 ? "link" : "links"} · all verified
-            safe
+      {/* ── Highlights, above the tabs (owner, 2026-11-28) ── or, on a page
+          without any, a calm divider. Decoration only: a thin line of light
+          with a star at its heart, in the page's own colour. Now and then
+          light drifts in, the star opens, and rings spread like a drop on
+          still water (profile.css). */}
+      {highlights ? (
+        <div className="tlp-highlights-band">{highlights}</div>
+      ) : (
+        <div className="tlp-calm" aria-hidden>
+          <span className="tlp-calm-line" />
+          <span className="tlp-calm-heart">
+            <span className="tlp-calm-ripple" />
+            <span className="tlp-calm-ripple tlp-calm-ripple--late" />
+            <span className="tlp-calm-halo" />
+            <svg className="tlp-calm-star" viewBox="0 0 24 24" width="16" height="16">
+              <path d="M12 0c.6 6.2 5.8 11.4 12 12-6.2.6-11.4 5.8-12 12-.6-6.2-5.8-11.4-12-12 6.2-.6 11.4-5.8 12-12z" fill="currentColor" />
+            </svg>
+            <span className="tlp-calm-mote" />
+            <span className="tlp-calm-mote tlp-calm-mote--2" />
+            <span className="tlp-calm-mote tlp-calm-mote--3" />
           </span>
+          <span className="tlp-calm-line tlp-calm-line--end" />
         </div>
+      )}
 
-        {live.length === 0 ? (
-          <div className="tlp-empty-editorial">
-            <ShieldCheck size={22} />
-            <p>
-              This presence is just getting started — governed links are on the
-              way.
-            </p>
-          </div>
-        ) : (
-          <ol className="tlp-link-list">
-            {ordered.map((link, i) => (
-              <li key={link.id}>
-                <LinkRow link={link} index={i + 1} pinned={!!link.pinned} />
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      {wide && hasSide ? (
+        <div className="tlp-layout">
+          {main}
+          <aside className="tlp-side" ref={sideRef} aria-label="Support this creator">
+            {support}
+            {members}
+            {wall}
+          </aside>
+        </div>
+      ) : (
+        main
+      )}
+
+      {!wide && hasSheet && (
+        <>
+          {barLabel && <SupportBar label={barLabel} accent={profile.accent} onOpen={() => reveal("support")} />}
+          <SupportSheet
+            open={sheetOpen}
+            onClose={() => setSheetOpen(false)}
+            accent={profile.accent}
+            title={`Support ${name}`}
+            onOpened={onSheetOpened}
+          >
+            {support}
+            {members}
+          </SupportSheet>
+        </>
+      )}
     </div>
   );
 }
@@ -452,9 +514,7 @@ export function PrivateProfileCard({ name }: { name?: string | null }) {
         <span className="tlp-private-icon">
           <ShieldCheck size={26} />
         </span>
-        <div className="tlp-private-title">
-          {name || "This presence"} is private
-        </div>
+        <div className="tlp-private-title">{name || "This presence"} is private</div>
         <p>The owner hasn’t opened this profile to the public yet.</p>
       </div>
     </div>

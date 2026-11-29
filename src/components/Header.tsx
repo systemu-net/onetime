@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useCookies } from "react-cookie";
 import { Link, useLocation } from "react-router-dom";
 import { logoutApi } from "../apis/authentication";
-import Logo from "../assets/thinly.svg";
+import ThinlyLogo from "./brand/ThinlyLogo";
 import {
   FEATURES_ROUTE,
   LOGIN_ROUTE,
@@ -42,8 +42,8 @@ const Header = () => {
         {/* Desktop Navbar */}
         <nav className="nav">
           <div className="nav__inner">
-            <Link to={cookies.token ? "/" : "/home"} className="logo">
-              <img src={Logo} alt="Logo" className="dark:invert" />
+            <Link to={cookies.token ? "/" : "/home"} className="logo text-ink dark:text-white" aria-label="thin.ly home">
+              <ThinlyLogo height={34} />
             </Link>
 
             {/* Nav links */}

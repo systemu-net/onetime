@@ -6,7 +6,7 @@ import {
 } from "@/apis/governance";
 import { GovernanceBadge } from "@/components/governance/GovernanceBadge";
 import { NewGovernedLinkModal } from "@/components/governance/NewGovernedLinkModal";
-import { GOVERNANCE_ROUTE } from "@/routes";
+import { LINKS_ROUTE } from "@/routes";
 import type { Campaign, CampaignUpdatePayload } from "@/types/campaigns";
 import type { CreateGovernedLinkPayload } from "@/types/governance";
 import { useEffect, useState } from "react";
@@ -95,7 +95,7 @@ export function CampaignDrawer({
   const handleNameSave = async () => {
     const nextName = nameDraft.trim();
     if (!nextName) {
-      onToast("Campaign name cannot be empty.", "warning");
+      onToast("The group needs a name.", "warning");
       return;
     }
 
@@ -104,7 +104,7 @@ export function CampaignDrawer({
       await onSave(campaign.id, { name: nextName });
       setName(nextName);
       setEditingName(false);
-      onToast("Campaign name updated.", "success");
+      onToast("Group name updated.", "success");
     } catch (error) {
       onToast((error as Error).message, "error");
     } finally {
@@ -142,22 +142,22 @@ export function CampaignDrawer({
 
   const timeline = [
     {
-      title: "Campaign Created",
-      detail: campaign.description || "Campaign initialized",
+      title: "Group created",
+      detail: campaign.description || "No description yet",
       time: new Date(campaign.createdAt).toLocaleString(),
       color: "#7c3aed",
     },
     {
-      title: "Campaign Updated",
-      detail: "Latest settings and metadata saved",
+      title: "Group updated",
+      detail: "Latest changes saved",
       time: new Date(campaign.updatedAt).toLocaleString(),
       color: "#3b82f6",
     },
     ...(campaign.state === "paused"
       ? [
           {
-            title: "Campaign Paused",
-            detail: "All active governed links should be paused",
+            title: "Group paused",
+            detail: "Every active link in it is paused",
             time: new Date(campaign.updatedAt).toLocaleString(),
             color: "#f59e0b",
           },
@@ -172,7 +172,7 @@ export function CampaignDrawer({
         name: name.trim(),
         description: description.trim(),
       });
-      onToast("Campaign details saved.", "success");
+      onToast("Group details saved.", "success");
     } catch (error) {
       onToast((error as Error).message, "error");
     } finally {
@@ -220,7 +220,7 @@ export function CampaignDrawer({
   ) => {
     if (!token) return;
     if (localLinks.length === 0) {
-      onToast("No links assigned to this campaign.", "info");
+      onToast("This group has no links yet.", "info");
       return;
     }
 
@@ -241,7 +241,7 @@ export function CampaignDrawer({
       );
       await onSave(campaign.id, { state: nextState });
       onToast(
-        `Bulk governance complete: ${localLinks.length} links → ${nextState}.`,
+        `${localLinks.length} ${localLinks.length === 1 ? "link is" : "links are"} now ${nextState}.`,
         "success",
       );
     } catch (error) {
@@ -252,6 +252,8 @@ export function CampaignDrawer({
   };
 
   const handleDelete = async () => {
+    // The same question the row's delete button asks.
+    if (!window.confirm(`Delete the group "${campaign.name}"? The links in it are kept. This can't be undone.`)) return;
     setIsDeleting(true);
     try {
       await onDelete(campaign.id);
@@ -286,7 +288,7 @@ export function CampaignDrawer({
       ]);
 
       setIsCreateLinkModalOpen(false);
-      onToast(`Link ${created.lookup_code} added to campaign.`, "success");
+      onToast(`Link ${created.lookup_code} added to the group.`, "success");
     } catch (error) {
       onToast((error as Error).message, "error");
     } finally {
@@ -304,7 +306,7 @@ export function CampaignDrawer({
     try {
       await assignLinkToCampaign(token, lookupCode, null);
       setLocalLinks((current) => current.filter((link) => link.id !== linkId));
-      onToast(`Link ${lookupCode} removed from campaign.`, "info");
+      onToast(`Link ${lookupCode} removed from the group.`, "info");
     } catch (error) {
       onToast((error as Error).message, "error");
     } finally {
@@ -344,7 +346,7 @@ export function CampaignDrawer({
                         setNameDraft(name);
                       }
                     }}
-                    placeholder="Campaign name"
+                    placeholder="Group name"
                     autoFocus
                   />
                   <div className="gov-title-edit-actions">
@@ -371,7 +373,7 @@ export function CampaignDrawer({
                   <h3 className="gov-title-display">{name}</h3>
                   {campaign.isDefault && (
                     <span
-                      title="This is the default campaign. New links are assigned here automatically."
+                      title="This is your default group. New links go here automatically."
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
@@ -396,8 +398,8 @@ export function CampaignDrawer({
                       setNameDraft(name);
                     }}
                     className="gov-title-edit-trigger"
-                    aria-label="Edit campaign name"
-                    title="Edit campaign name"
+                    aria-label="Edit group name"
+                    title="Edit group name"
                   >
                     <svg
                       aria-hidden="true"
@@ -424,8 +426,10 @@ export function CampaignDrawer({
               )}
               <div className="gov-drawer-meta">
                 <CampaignStateBadge state={campaign.state} />
-                <span>{campaign.linksCount} links</span>
-                <span className="gov-drawer-type-chip">{campaignType}</span>
+                <span>
+                  {campaign.linksCount}{" "}
+                  {campaign.linksCount === 1 ? "link" : "links"}
+                </span>
               </div>
             </div>
           </div>
@@ -451,7 +455,7 @@ export function CampaignDrawer({
         <div className="gov-drawer-body">
           {activeTab === "overview" && (
             <section className="gov-panel">
-              <h4>Campaign Overview</h4>
+              <h4>Group overview</h4>
               <p>{campaign.description || "No description provided."}</p>
               <div className="gov-kpi-row">
                 <div className="gov-kpi-box">
@@ -470,7 +474,7 @@ export function CampaignDrawer({
 
               <div className="gov-drawer-widget">
                 <div className="gov-drawer-widget-head">
-                  <h5>Click Distribution - Top 12 Links</h5>
+                  <h5>Clicks per link (top 12)</h5>
                 </div>
                 <CampaignDrawerSparkline
                   points={sparklinePoints}
@@ -480,7 +484,7 @@ export function CampaignDrawer({
 
               <div className="gov-drawer-widget">
                 <div className="gov-drawer-widget-head">
-                  <h5>A/B Traffic Distribution</h5>
+                  <h5>Share of clicks</h5>
                 </div>
                 <div className="gov-ab-track" aria-hidden>
                   <div
@@ -499,17 +503,17 @@ export function CampaignDrawer({
                 <div className="gov-ab-legend">
                   <div>
                     <span className="gov-ab-dot gov-ab-dot-a" />
-                    <p>{topA ? topA.lookupCode : "Variant A"}</p>
+                    <p>{topA ? topA.lookupCode : "Top link"}</p>
                     <strong>{aPct}%</strong>
                   </div>
                   <div>
                     <span className="gov-ab-dot gov-ab-dot-b" />
-                    <p>{topB ? topB.lookupCode : "Variant B"}</p>
+                    <p>{topB ? topB.lookupCode : "Second link"}</p>
                     <strong>{bPct}%</strong>
                   </div>
                   <div>
                     <span className="gov-ab-dot gov-ab-dot-other" />
-                    <p>Other</p>
+                    <p>Other links</p>
                     <strong>{otherPct}%</strong>
                   </div>
                 </div>
@@ -531,21 +535,21 @@ export function CampaignDrawer({
                   disabled={isBulkSaving}
                   className="gov-secondary-btn"
                 >
-                  {isBulkSaving ? "Working..." : "Resume All"}
+                  {isBulkSaving ? "Working..." : "Resume all links"}
                 </button>
                 <button
                   onClick={() => handleBulkGovernance("paused")}
                   disabled={isBulkSaving}
                   className="gov-secondary-btn"
                 >
-                  {isBulkSaving ? "Working..." : "Pause All"}
+                  {isBulkSaving ? "Working..." : "Pause all links"}
                 </button>
                 <button
                   onClick={() => handleBulkGovernance("expired")}
                   disabled={isBulkSaving}
                   className="gov-danger-btn"
                 >
-                  {isBulkSaving ? "Working..." : "Expire All"}
+                  {isBulkSaving ? "Working..." : "Expire all links"}
                 </button>
               </div>
             </section>
@@ -555,19 +559,19 @@ export function CampaignDrawer({
             <section className="gov-panel">
               <div className="gov-links-head">
                 <p className="gov-links-summary">
-                  {localLinks.length} links governed by this campaign
+                  {localLinks.length} {localLinks.length === 1 ? "link" : "links"} in this group
                 </p>
                 <button
                   className="gov-primary-btn"
                   onClick={() => setIsCreateLinkModalOpen(true)}
                 >
-                  + Add Link
+                  + Add link
                 </button>
               </div>
 
               {localLinks.length === 0 && (
                 <p className="text-sm text-neutral-400 dark:text-neutral-500 py-4">
-                  No links assigned yet.
+                  No links in this group yet.
                 </p>
               )}
               {localLinks.length > 0 && (
@@ -605,7 +609,7 @@ export function CampaignDrawer({
                             className="border-b border-neutral-50 dark:border-white/[0.025] last:border-0 hover:bg-neutral-50 dark:hover:bg-white/[0.02] transition-colors group cursor-pointer"
                             onClick={() =>
                               navigate(
-                                `${GOVERNANCE_ROUTE}?lookup=${encodeURIComponent(link.lookupCode)}`,
+                                `${LINKS_ROUTE}?lookup=${encodeURIComponent(link.lookupCode)}`,
                               )
                             }
                           >
@@ -660,6 +664,11 @@ export function CampaignDrawer({
                                   title={
                                     link.state === "paused" ? "Resume" : "Pause"
                                   }
+                                  aria-label={
+                                    link.state === "paused"
+                                      ? "Resume link"
+                                      : "Pause link"
+                                  }
                                   onClick={() =>
                                     handleSingleLinkTransition(
                                       link.id,
@@ -679,7 +688,8 @@ export function CampaignDrawer({
                                       : "⏸"}
                                 </button>
                                 <button
-                                  title="Remove from campaign"
+                                  title="Remove from group"
+                                  aria-label="Remove from group"
                                   onClick={() =>
                                     handleRemoveFromCampaign(
                                       link.id,
@@ -705,7 +715,7 @@ export function CampaignDrawer({
 
           {activeTab === "settings" && (
             <section className="gov-panel">
-              <h4>Edit Campaign</h4>
+              <h4>Edit group</h4>
               <label>
                 Name
                 <input
@@ -736,7 +746,7 @@ export function CampaignDrawer({
                     disabled={isDeleting}
                     className="gov-danger-btn"
                   >
-                    {isDeleting ? "Deleting..." : "Delete Campaign"}
+                    {isDeleting ? "Deleting..." : "Delete group"}
                   </button>
                 )}
               </div>
@@ -746,7 +756,7 @@ export function CampaignDrawer({
           {activeTab === "timeline" && (
             <section className="gov-panel">
               <div className="gov-timeline-head">
-                <h4>Campaign Timeline</h4>
+                <h4>Group timeline</h4>
                 <button
                   className="gov-secondary-btn"
                   onClick={() =>
@@ -757,7 +767,7 @@ export function CampaignDrawer({
                 </button>
               </div>
               <p className="gov-timeline-subtitle">
-                Full governance history for this campaign
+                Everything that has changed in this group
               </p>
               <div className="gov-timeline-card">
                 <div className="gov-timeline-list">
@@ -819,7 +829,7 @@ function CampaignDrawerSparkline({
       </div>
       <div className="gov-spark-labels">
         <span>Top #1</span>
-        <span>{hasData ? "by clicks" : "no data"}</span>
+        <span>{hasData ? "by clicks" : "no clicks yet"}</span>
         <span>Top #12</span>
       </div>
     </div>

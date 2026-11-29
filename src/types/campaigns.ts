@@ -31,6 +31,8 @@ export interface Campaign {
   state: CampaignState;
   accentColor: string;
   isDefault: boolean;
+  /** A campaign with a goal and budget (the Campaigns pages); false for a plain link group. */
+  guided: boolean;
   linksCount: number;
   totalClicks: number;
   createdAt: string;

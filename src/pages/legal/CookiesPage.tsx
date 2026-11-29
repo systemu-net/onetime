@@ -1,6 +1,5 @@
-import Boost from '@/components/Boost';
 import Footer from '@/components/Footer';
-import Header from '@/components/Header';
+import LandingNav from '@/components/landing/LandingNav';
 import LegalNav from '@/components/legalNav';
 import { PRIVACY_ROUTE } from '@/routes';
 import { Link } from 'react-router-dom';
@@ -9,61 +8,61 @@ import { Link } from 'react-router-dom';
 const CookiesPage = () => {
   return (
     <>
-      <Header />
-      <div className="bg-white dark:bg-gray-900 min-h-screen">
+      <LandingNav />
+      <div className="tly-ui min-h-screen bg-canvas pb-16 font-sans text-ink dark:bg-zinc-950 dark:text-zinc-100">
         <LegalNav />
 
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mx-auto max-w-[860px] px-5 pt-10">
           <div className="mb-8">
-            <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">
+            <h1 className="mb-3 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.04em] sm:text-[50px]">
               Cookie Policy
             </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
+            <p className="font-mono text-[11.5px] uppercase tracking-[0.08em] text-ink-3 dark:text-zinc-400">
               Last Updated: November 29, 2024
             </p>
           </div>
 
-          <div className="prose prose-gray dark:prose-invert max-w-none">
+          <div className="rounded-[28px] bg-canvas-2 p-6 shadow-bento-sm sm:p-10 dark:bg-zinc-900">
             <section id="introduction" className="mb-8">
-              <p className="text-gray-700 dark:text-gray-300 mb-4">
+              <p className="mb-4 text-[15.5px] leading-relaxed text-ink-2 dark:text-zinc-300">
                 This Cookie Policy explains how thin.ly ("we," "us," or "our") uses cookies and similar technologies to recognize you when you visit our website and use our services.
               </p>
             </section>
 
             <section id="what-are-cookies" className="mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">1. What Are Cookies?</h2>
-              <p className="text-gray-700 dark:text-gray-300 mb-4">
+              <h2 className="mb-3 font-display text-[23px] font-bold leading-snug tracking-[-0.02em] sm:text-[26px]">1. What Are Cookies?</h2>
+              <p className="mb-4 text-[15.5px] leading-relaxed text-ink-2 dark:text-zinc-300">
                 Cookies are small data files that are placed on your computer or mobile device when you visit a website. Cookies are widely used by website owners to make their websites work, or to work more efficiently, as well as to provide reporting information.
               </p>
             </section>
 
             <section id="types-of-cookies" className="mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">2. Types of Cookies We Use</h2>
+              <h2 className="mb-3 font-display text-[23px] font-bold leading-snug tracking-[-0.02em] sm:text-[26px]">2. Types of Cookies We Use</h2>
 
-              <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3 mt-6">Essential Cookies</h3>
-              <ul className="list-disc list-inside space-y-1 text-gray-700 dark:text-gray-300 ml-4 mb-4">
+              <h3 className="mb-2 mt-6 font-display text-[19px] font-bold tracking-[-0.015em]">Essential Cookies</h3>
+              <ul className="mb-4 list-disc space-y-1.5 pl-5 text-[15.5px] leading-relaxed text-ink-2 marker:text-violetBrand dark:text-zinc-300 [&>li]:list-disc">
                 <li>Required for the Service to function</li>
                 <li>Session management and authentication</li>
                 <li>Security features</li>
                 <li>Cannot be disabled</li>
               </ul>
 
-              <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3 mt-6">Functional Cookies</h3>
-              <ul className="list-disc list-inside space-y-1 text-gray-700 dark:text-gray-300 ml-4 mb-4">
+              <h3 className="mb-2 mt-6 font-display text-[19px] font-bold tracking-[-0.015em]">Functional Cookies</h3>
+              <ul className="mb-4 list-disc space-y-1.5 pl-5 text-[15.5px] leading-relaxed text-ink-2 marker:text-violetBrand dark:text-zinc-300 [&>li]:list-disc">
                 <li>Remember your preferences and settings</li>
                 <li>Improve user experience</li>
                 <li>Can be disabled in browser settings</li>
               </ul>
 
-              <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3 mt-6">Analytics Cookies</h3>
-              <ul className="list-disc list-inside space-y-1 text-gray-700 dark:text-gray-300 ml-4 mb-4">
+              <h3 className="mb-2 mt-6 font-display text-[19px] font-bold tracking-[-0.015em]">Analytics Cookies</h3>
+              <ul className="mb-4 list-disc space-y-1.5 pl-5 text-[15.5px] leading-relaxed text-ink-2 marker:text-violetBrand dark:text-zinc-300 [&>li]:list-disc">
                 <li>Understand how you use the Service</li>
                 <li>Measure performance</li>
                 <li>Identify areas for improvement</li>
               </ul>
 
-              <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3 mt-6">Advertising Cookies</h3>
-              <ul className="list-disc list-inside space-y-1 text-gray-700 dark:text-gray-300 ml-4 mb-4">
+              <h3 className="mb-2 mt-6 font-display text-[19px] font-bold tracking-[-0.015em]">Advertising Cookies</h3>
+              <ul className="mb-4 list-disc space-y-1.5 pl-5 text-[15.5px] leading-relaxed text-ink-2 marker:text-violetBrand dark:text-zinc-300 [&>li]:list-disc">
                 <li>Deliver relevant ads</li>
                 <li>Measure ad effectiveness</li>
                 <li>Support revenue-sharing features</li>
@@ -71,37 +70,36 @@ const CookiesPage = () => {
             </section>
 
             <section id="managing-cookies" className="mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">3. Managing Cookies</h2>
-              <p className="text-gray-700 dark:text-gray-300 mb-4">
+              <h2 className="mb-3 font-display text-[23px] font-bold leading-snug tracking-[-0.02em] sm:text-[26px]">3. Managing Cookies</h2>
+              <p className="mb-4 text-[15.5px] leading-relaxed text-ink-2 dark:text-zinc-300">
                 You can control cookies through your browser settings. Most browsers allow you to block all cookies, block third-party cookies, or clear existing cookies.
               </p>
-              <p className="text-gray-700 dark:text-gray-300">
-                <strong className="text-gray-900 dark:text-white">Note:</strong> Disabling cookies may limit Service functionality.
+              <p className="text-[15.5px] leading-relaxed text-ink-2 dark:text-zinc-300">
+                <strong className="font-semibold text-ink dark:text-zinc-100">Note:</strong> Disabling cookies may limit Service functionality.
               </p>
             </section>
 
             <section id="contact" className="mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">4. Contact Us</h2>
-              <p className="text-gray-700 dark:text-gray-300">
+              <h2 className="mb-3 font-display text-[23px] font-bold leading-snug tracking-[-0.02em] sm:text-[26px]">4. Contact Us</h2>
+              <p className="text-[15.5px] leading-relaxed text-ink-2 dark:text-zinc-300">
                 If you have questions about our use of cookies, please contact us at{' '}
-                <a href="mailto:privacy@thin.ly" className="text-violet-600 hover:text-violet-700 dark:text-violet-400 dark:hover:text-violet-300">
+                <a href="mailto:privacy@thin.ly" className="font-medium text-violetBrand underline underline-offset-2 hover:text-violetBrand-2 dark:text-violetBrand-2">
                   privacy@thin.ly
                 </a>
               </p>
             </section>
           </div>
 
-          <div className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-700">
-            <p className="text-gray-600 dark:text-gray-400">
+          <div className="mt-10 border-t border-dashline pt-6 dark:border-zinc-800">
+            <p className="text-[14px] leading-relaxed text-ink-3 dark:text-zinc-400">
               For more information, see our{' '}
-              <Link to={PRIVACY_ROUTE} className="text-violet-600 hover:text-violet-700 dark:text-violet-400 dark:hover:text-violet-300">
+              <Link to={PRIVACY_ROUTE} className="font-medium text-violetBrand underline underline-offset-2 hover:text-violetBrand-2 dark:text-violetBrand-2">
                 Privacy Policy
               </Link>
             </p>
           </div>
         </div>
       </div>
-      <Boost />
       <Footer />
     </>
   );

@@ -1,0 +1,13 @@
+/* thin.ly's logo and icon (ThinlyLogo, ThinlyMark): images of the retro
+   artwork in docs/brand/retro. Their width and height attributes size them;
+   these rules keep flex layouts from stretching them and stop them being
+   dragged out of the page like photos. */
+.thinly-logo,
+.thinly-mark {
+  display: block;
+  flex: none;
+  height: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}

@@ -1,4 +1,5 @@
 import { API_URL } from './config';
+import { planLimitFrom } from '../utils/planLimit';
 
 export const createPage = async (jwtToken, bodyObject) => {
   const requestOptions = {
@@ -15,6 +16,8 @@ export const createPage = async (jwtToken, bodyObject) => {
     if (response.ok) {
       const res = await response.json();
       return res.brand_page;
+    } else if (response.status === 429) {
+      throw new Error(await planLimitFrom(response));
     } else {
       const errorData = await response.json();
       throw new Error(errorData.message); // throw error message if not successful

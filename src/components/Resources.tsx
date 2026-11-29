@@ -1,304 +1,311 @@
-import { LiaLinkSolid } from 'react-icons/lia';
-import { MdPhoneIphone } from 'react-icons/md';
-import { RiQrCodeLine } from 'react-icons/ri';
+// The Resources page: thin.ly for developers and AI agents, in the home
+// page's style (owner, 2026-11-28). It replaced a "Resources API — coming
+// soon" placeholder: everything here works today. The tools, endpoints and
+// examples come from developers/reference.ts, shared with the in-app
+// Developers page, so the two never disagree.
+
+import { API_URL } from "@/apis/config";
+import { fetchCatalog } from "@/apis/copilot";
+import { buttonClass, cx } from "@/components/copilot/classes";
+import CodeBlock from "@/components/developers/CodeBlock";
+import { API_ENDPOINTS, examples, MCP_PROMPTS, MCP_TOOLS } from "@/components/developers/reference";
+import SectionHead from "@/components/landing/SectionHead";
+import { CONTACT_ROUTE, DEVELOPERS_ROUTE, FEATURES_ROUTE, PLANS_ROUTE, REGISTER_ROUTE } from "@/routes";
+import { ArrowRight, KeyRound, MousePointerClick, Puzzle, ShieldCheck, Terminal, UserRound } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import { useCookies } from "react-cookie";
+import { Link } from "react-router-dom";
+
+// https://thin.ly in production. A dev server set to same-origin ("") shows
+// its own address, so the examples are still whole URLs.
+const origin = API_URL || window.location.origin;
+const api = `${origin}/api/v1`;
+const mcp = `${origin}/mcp`;
+const script = `${origin}/t.js`;
+
+const mono = "rounded bg-ink/[0.06] px-1 font-mono text-[0.92em] dark:bg-white/10";
 
 export default function Resources() {
+  const [cookies] = useCookies(["token"]);
+  const signedIn = Boolean(cookies.token);
+  const [extensionUrl, setExtensionUrl] = useState<string | null>(null);
+
+  // The extension is only offered once there is a store listing to install it from.
+  useEffect(() => {
+    fetchCatalog()
+      .then((catalog) => setExtensionUrl(catalog.features?.extension_url || null))
+      .catch(() => setExtensionUrl(null));
+  }, []);
+
+  const groups = [
+    { id: "start", label: "Quick start" },
+    { id: "rest", label: "REST API" },
+    { id: "mcp", label: "MCP server" },
+    { id: "conversions", label: "Conversion tracking" },
+    { id: "keys", label: "Keys and limits" },
+    ...(extensionUrl ? [{ id: "extension", label: "Browser extension" }] : []),
+  ];
+
   return (
-    <div className="bg-white dark:bg-zinc-900 py-24 sm:py-32">
-      <div className="mx-auto max-w-7xl px-6 lg:px-8">
-        {/* Header */}
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-base font-semibold leading-7 text-indigo-600 dark:text-indigo-400">Developer Resources</h2>
-          <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-zinc-100 sm:text-4xl">
-            Resources API
+    <main>
+      {/* ── Hero ─────────────────────────────────────────────────────────── */}
+      <section className="relative overflow-hidden px-5 pb-10 pt-14 sm:pt-20">
+        <div className="pointer-events-none absolute left-1/2 top-[-220px] h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(124,58,237,0.14),transparent)]" />
+        <div className="relative mx-auto max-w-3xl text-center">
+          <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-violetBrand dark:text-violetBrand-2">Developer resources</div>
+          <h1 className="mt-4 font-display text-[40px] font-bold leading-[1.04] tracking-[-0.04em] sm:text-[58px]">
+            Build on{" "}
+            <span className="bg-gradient-to-r from-violetBrand to-violetBrand-2 bg-clip-text text-transparent">thin.ly</span>.
+          </h1>
+          <p className="mx-auto mt-6 max-w-2xl text-[17px] leading-relaxed text-ink-2 sm:text-[18px] dark:text-zinc-300">
+            A REST API, an MCP server for AI agents and a conversion snippet for your site. Everything here works today, with an
+            API key from your account.
           </p>
-          <div className="mt-3">
-            <span className="inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-900 px-3 py-1 text-sm font-medium text-blue-700 dark:text-blue-300">
-              Coming Soon
-            </span>
-          </div>
-          <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-400">
-            Our powerful Resources API allows you to manage all your content programmatically with full CRUD operations and drag-and-drop reordering support.
-          </p>
-        </div>
-
-        {/* Resource Types Grid */}
-        <div className="mx-auto mt-16 grid max-w-5xl grid-cols-1 gap-8 lg:grid-cols-3">
-          <div className="rounded-2xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 p-8 shadow-sm transition-shadow hover:shadow-md">
-            <div className="mb-4 text-indigo-600 dark:text-indigo-400">
-              <LiaLinkSolid size={40} />
-            </div>
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-zinc-100">Link Resources</h3>
-            <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-400">
-              Create and manage shortened links with full analytics tracking and custom titles. Perfect for marketing campaigns and social media sharing.
-            </p>
-            <ul className="mt-6 space-y-2">
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Custom short URLs
-              </li>
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Click analytics
-              </li>
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Geographic tracking
-              </li>
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Device detection
-              </li>
-            </ul>
-          </div>
-
-          <div className="rounded-2xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 p-8 shadow-sm transition-shadow hover:shadow-md">
-            <div className="mb-4 text-indigo-600 dark:text-indigo-400">
-              <RiQrCodeLine size={40} />
-            </div>
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-zinc-100">QR Code Resources</h3>
-            <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-400">
-              Generate and track QR codes for vCards, WiFi credentials, URLs, and more. Ideal for contactless interactions and event management.
-            </p>
-            <ul className="mt-6 space-y-2">
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Multiple QR types
-              </li>
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Scan analytics
-              </li>
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Location tracking
-              </li>
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Dynamic updates
-              </li>
-            </ul>
-          </div>
-
-          <div className="rounded-2xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 p-8 shadow-sm transition-shadow hover:shadow-md">
-            <div className="mb-4 text-indigo-600 dark:text-indigo-400">
-              <MdPhoneIphone size={40} />
-            </div>
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-zinc-100">Page Resources</h3>
-            <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-400">
-              Create and manage custom brand pages (bio link pages) with drag-and-drop functionality. Build beautiful landing pages that showcase your content.
-            </p>
-            <ul className="mt-6 space-y-2">
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Custom page templates
-              </li>
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Drag-and-drop ordering
-              </li>
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Link multiple resources
-              </li>
-              <li className="flex gap-x-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="text-indigo-600 dark:text-indigo-400">•</span>
-                Page analytics
-              </li>
-            </ul>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <Link to={signedIn ? DEVELOPERS_ROUTE : REGISTER_ROUTE} className={buttonClass("primary", "lg")}>
+              {signedIn ? "Get an API key" : "Make a free account"} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link to={PLANS_ROUTE} className={buttonClass("soft", "lg")}>
+              Keys on each plan
+            </Link>
           </div>
         </div>
-
-        {/* API Features Section */}
-        <div className="mx-auto mt-20 max-w-7xl">
-          <div className="rounded-3xl bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950 dark:to-purple-950 p-8 lg:p-12">
-            <div className="mx-auto max-w-3xl text-center">
-              <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-zinc-100 sm:text-3xl">
-                Powerful API Capabilities
-              </h3>
-              <p className="mt-4 text-lg leading-8 text-gray-600 dark:text-gray-400">
-                Integrate thin.ly into your workflow with our comprehensive REST API
-              </p>
-            </div>
-
-            <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="flex flex-col items-center text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white">
-                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
-                  </svg>
-                </div>
-                <h4 className="mt-4 text-sm font-semibold text-gray-900 dark:text-zinc-100">Full CRUD Operations</h4>
-                <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                  Create, read, update, and delete all resource types
-                </p>
-                <span className="mt-2 inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-900 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
-                  Coming Soon
-                </span>
-              </div>
-
-              <div className="flex flex-col items-center text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white">
-                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
-                  </svg>
-                </div>
-                <h4 className="mt-4 text-sm font-semibold text-gray-900 dark:text-zinc-100">Drag & Drop Reordering</h4>
-                <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                  Batch update sort orders with a single API call
-                </p>
-                <span className="mt-2 inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-900 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
-                  Coming Soon
-                </span>
-              </div>
-
-              <div className="flex flex-col items-center text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white">
-                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                  </svg>
-                </div>
-                <h4 className="mt-4 text-sm font-semibold text-gray-900 dark:text-zinc-100">JWT Authentication</h4>
-                <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                  Secure API access with token-based authentication
-                </p>
-                <span className="mt-2 inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-900 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
-                  Coming Soon
-                </span>
-              </div>
-
-              <div className="flex flex-col items-center text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white">
-                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                  </svg>
-                </div>
-                <h4 className="mt-4 text-sm font-semibold text-gray-900 dark:text-zinc-100">Comprehensive Docs</h4>
-                <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                  Detailed API documentation with examples
-                </p>
-                <span className="mt-2 inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-900 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
-                  Coming Soon
-                </span>
-              </div>
-
-              <div className="flex flex-col items-center text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white">
-                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
-                  </svg>
-                </div>
-                <h4 className="mt-4 text-sm font-semibold text-gray-900 dark:text-zinc-100">Rate Limiting</h4>
-                <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                  Intelligent rate limiting to protect your resources
-                </p>
-                <span className="mt-2 inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-900 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
-                  Coming Soon
-                </span>
-              </div>
-
-              <div className="flex flex-col items-center text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white">
-                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M14.25 9.75L16.5 12l-2.25 2.25m-4.5 0L7.5 12l2.25-2.25M6 20.25h12A2.25 2.25 0 0020.25 18V6A2.25 2.25 0 0018 3.75H6A2.25 2.25 0 003.75 6v12A2.25 2.25 0 006 20.25z" />
-                  </svg>
-                </div>
-                <h4 className="mt-4 text-sm font-semibold text-gray-900 dark:text-zinc-100">Webhooks</h4>
-                <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                  Real-time event notifications
-                </p>
-                <span className="mt-2 inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-900 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
-                  Coming Soon
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Code Example Section */}
-        <div className="mx-auto mt-20 max-w-5xl relative">
-          <div className="text-center mb-10">
-            <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-zinc-100">
-              Quick Start Example
-            </h3>
-            <p className="mt-4 text-lg text-gray-600 dark:text-gray-400">
-              Get started with the Resources API in minutes
-            </p>
-          </div>
-          
-          <div className="relative rounded-xl bg-gray-900 dark:bg-zinc-950 p-6 shadow-xl">
-            {/* Overlay */}
-            <div className="absolute inset-0 bg-gray-900/80 dark:bg-zinc-950/80 backdrop-blur-sm rounded-xl flex items-center justify-center z-10">
-              <div className="text-center px-6">
-                <span className="inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-900 px-4 py-2 text-sm font-medium text-blue-700 dark:text-blue-300 shadow-lg">
-                  Coming Soon
-                </span>
-                <p className="mt-4 text-white text-sm">
-                  API examples will be available soon
-                </p>
-              </div>
-            </div>
-            
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-sm font-medium text-gray-400">Example API Request</span>
-              <span className="text-xs text-gray-500">JavaScript</span>
-            </div>
-            <pre className="text-sm text-gray-300 overflow-x-auto">
-              <code>{`// List all resources for a brand page
-const response = await fetch(
-  'https://api.thin.ly/api/v1/brand_pages/abc123/resources',
-  {
-    headers: {
-      'Authorization': 'Bearer YOUR_JWT_TOKEN',
-      'Content-Type': 'application/json'
-    }
-  }
-);
-
-const data = await response.json();
-console.log(data.resources);`}</code>
-            </pre>
-          </div>
-        </div>
-
-        {/* CTA Section */}
-        <div className="mx-auto mt-20 max-w-2xl text-center relative">
-          {/* Overlay */}
-          <div className="absolute inset-0 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-sm rounded-2xl flex items-center justify-center z-10">
-            <div className="text-center px-6">
-              <span className="inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-900 px-4 py-2 text-sm font-medium text-blue-700 dark:text-blue-300 shadow-lg">
-                Coming Soon
-              </span>
-              <p className="mt-4 text-gray-700 dark:text-gray-300 text-sm font-medium">
-                API integration will be available soon
-              </p>
-            </div>
-          </div>
-          
-          <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-zinc-100">
-            Ready to integrate?
-          </h3>
-          <p className="mt-4 text-lg leading-8 text-gray-600 dark:text-gray-400">
-            Explore our comprehensive API documentation to get started
-          </p>
-          <div className="mt-8 flex items-center justify-center gap-x-6">
+        <nav aria-label="Sections" className="relative mx-auto mt-8 flex max-w-4xl flex-wrap justify-center gap-2">
+          {groups.map((group) => (
             <a
-              href="https://github.com/systemu-net"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-md bg-indigo-600 dark:bg-indigo-500 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 dark:hover:bg-indigo-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              key={group.id}
+              href={`#${group.id}`}
+              className="rounded-full border border-dashline bg-canvas-2 px-3.5 py-1.5 text-[13px] font-medium text-ink-2 transition hover:border-ink/40 hover:text-ink dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-white"
             >
-              View API Documentation
+              {group.label}
             </a>
-            <a
-              href="/register"
-              className="text-sm font-semibold leading-6 text-gray-900 dark:text-zinc-100"
-            >
-              Get API Access <span aria-hidden="true">→</span>
-            </a>
+          ))}
+        </nav>
+      </section>
+
+      {/* ── Quick start ──────────────────────────────────────────────────── */}
+      <Block id="start" eyebrow="Quick start" title="Three steps to your first call" lead="No SDK to install: any HTTP client or MCP client works.">
+        <ol className="grid gap-4 md:grid-cols-3">
+          {[
+            {
+              tone: "bg-lilac",
+              icon: UserRound,
+              title: "Make an account",
+              body: "Free to start. Your page and your links are ready the moment you sign up.",
+            },
+            {
+              tone: "bg-peach",
+              icon: KeyRound,
+              title: "Create an API key",
+              body: "In Settings, then Developers. Give it a name, and choose full access or read-only. It's shown once.",
+            },
+            {
+              tone: "bg-mint",
+              icon: Terminal,
+              title: "Send it with each call",
+              body: "As a Bearer token: Authorization: Bearer tly_… The same key works for the API and the MCP server.",
+            },
+          ].map((step, index) => (
+            <li key={step.title} className={cx("rounded-bento p-7 text-ink shadow-bento-sm", step.tone)}>
+              <div className="mb-5 flex items-center justify-between">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/65">
+                  <step.icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="font-display text-[44px] font-extrabold leading-none tracking-[-0.04em] text-ink/15">0{index + 1}</span>
+              </div>
+              <h3 className="font-display text-[22px] font-bold leading-tight tracking-[-0.02em]">{step.title}</h3>
+              <p className="mt-2.5 text-[14.5px] leading-relaxed text-ink-2">{step.body}</p>
+            </li>
+          ))}
+        </ol>
+      </Block>
+
+      {/* ── REST API ─────────────────────────────────────────────────────── */}
+      <Block id="rest" eyebrow="REST API" title="JSON over HTTPS" lead={`At ${api}. Create links, launch campaigns, read reports and schedule posts.`}>
+        <div className="grid gap-3.5 lg:grid-cols-2">
+          <CodeBlock label="Create a short link">{examples.createLink(api)}</CodeBlock>
+          <CodeBlock label="Launch a campaign from a brief">{examples.launchCampaign(api)}</CodeBlock>
+          <CodeBlock label="Read what the money bought">{examples.campaignReport(api)}</CodeBlock>
+          <div className="rounded-bento bg-canvas-2 p-5 text-[13.5px] leading-relaxed text-ink-2 shadow-bento-sm dark:bg-zinc-900 dark:text-zinc-300">
+            <p>
+              Money goes in as <code className={mono}>budget</code> or <code className={mono}>amount</code> in whole units, or{" "}
+              <code className={mono}>*_cents</code> as integers, and always comes back in cents.
+            </p>
+            <p className="mt-2.5">
+              At a plan limit the API answers <code className={mono}>429</code> with <code className={mono}>"upgrade": true</code>.
+            </p>
           </div>
         </div>
+        <div className="mt-3.5">
+          <CodeBlock label="Schedule a post">{examples.schedulePost(api)}</CodeBlock>
+          <p className="mt-3 text-[13px] leading-relaxed text-ink-3 dark:text-zinc-400">
+            Posts are photo posts: at least one ready photo and a caption of up to 2,200 characters, with{" "}
+            <code className={mono}>scheduled_at</code> in the future and its time zone. Photos from links can be JPEG, PNG, WebP
+            or HEIC, up to 25 MB. Send an <code className={mono}>Idempotency-Key</code> header when you create a photo or a post:
+            a retry with the same key gets the first answer back instead of making a second one.
+          </p>
+        </div>
+        <div className="mt-6 overflow-x-auto rounded-bento bg-canvas-2 shadow-bento-sm dark:bg-zinc-900">
+          <table className="w-full min-w-[560px] text-left text-[13.5px]">
+            <caption className="sr-only">API endpoints</caption>
+            <thead className="border-b border-dashline font-mono text-[10.5px] uppercase tracking-wider text-ink-3 dark:border-zinc-800 dark:text-zinc-400">
+              <tr>
+                <th scope="col" className="px-5 py-3 font-medium">Method</th>
+                <th scope="col" className="px-3 py-3 font-medium">Path</th>
+                <th scope="col" className="px-5 py-3 font-medium">What it does</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-dashline dark:divide-zinc-800">
+              {API_ENDPOINTS.map(([method, path, what]) => (
+                <tr key={method + path}>
+                  <td className="px-5 py-2.5 font-mono text-[11.5px] font-semibold text-violetBrand dark:text-violetBrand-2">{method}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[12.5px]">{path}</td>
+                  <td className="px-5 py-2.5 text-ink-3 dark:text-zinc-400">{what}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Block>
+
+      {/* ── MCP ──────────────────────────────────────────────────────────── */}
+      <Block
+        id="mcp"
+        eyebrow="MCP server"
+        title="Let an AI agent do it"
+        lead="Connect Claude, Cursor or any MCP client and ask in plain language: plan a campaign, launch it, tell me what's working, schedule this week's posts."
+      >
+        <div className="grid gap-3.5 lg:grid-cols-2">
+          <CodeBlock label="Claude Code">{examples.claudeCode(mcp)}</CodeBlock>
+          <CodeBlock label="Any MCP client (JSON)">{examples.mcpJson(mcp)}</CodeBlock>
+        </div>
+        <div className="mt-3.5 space-y-2 rounded-bento bg-lilac-2 p-5 text-[14px] leading-relaxed text-ink-2 dark:bg-violetBrand/15 dark:text-zinc-200">
+          {MCP_PROMPTS.map((prompt, index) => (
+            <p key={prompt}>
+              <span className="font-semibold">{index === 0 ? "Try" : "Or"}:</span> <em>"{prompt}"</em>
+            </p>
+          ))}
+        </div>
+        <ul className="mt-6 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+          {MCP_TOOLS.map(([tool, what]) => (
+            <li key={tool} className="text-[13.5px] leading-relaxed">
+              <code className="font-mono text-[12.5px] font-semibold text-violetBrand dark:text-violetBrand-2">{tool}</code>
+              <span className="text-ink-3 dark:text-zinc-400"> — {what}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-5 flex items-start gap-2 text-[13px] leading-relaxed text-ink-3 dark:text-zinc-400">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-mint-d dark:text-mint" aria-hidden="true" />
+          <span>
+            An agent can't publish ads, spend money or reach your ad accounts: thin.ly has no access to them. A read-only key
+            limits it to the tools that only read.
+          </span>
+        </p>
+      </Block>
+
+      {/* ── Conversions ──────────────────────────────────────────────────── */}
+      <Block
+        id="conversions"
+        eyebrow="Conversion tracking"
+        title="Credit the link that brought them"
+        lead="Every visitor from a thin.ly link arrives with a click id. Report the moment that matters, and thin.ly credits the exact link, channel and campaign."
+      >
+        <div className="grid gap-3.5 lg:grid-cols-2">
+          <div>
+            <p className="mb-2 text-[13.5px] font-semibold">1 · On every page, before &lt;/head&gt;</p>
+            <CodeBlock label="HTML">{examples.conversionStub(script)}</CodeBlock>
+          </div>
+          <div>
+            <p className="mb-2 text-[13.5px] font-semibold">2 · When it happens</p>
+            <CodeBlock label="JavaScript">{examples.conversionEvent()}</CodeBlock>
+          </div>
+        </div>
+        <p className="mt-4 text-[13.5px] leading-relaxed text-ink-3 dark:text-zinc-400">
+          No code on your thank-you page? Add <code className={mono}>data-conversion="signup"</code> to the script tag there
+          instead. Sending from your server? <code className={mono}>POST {api}/conversions</code> with the{" "}
+          <code className={mono}>click_id</code> and an API key.
+        </p>
+      </Block>
+
+      {/* ── Keys and limits ──────────────────────────────────────────────── */}
+      <Block id="keys" eyebrow="Keys and limits" title="Keys you stay in charge of" lead="What a key can do, and how many you get.">
+        <ul className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { icon: KeyRound, title: "On every plan", body: "1 API key on Free, 3 on Creator, 10 on Influencer and 50 on Business." },
+            { icon: ShieldCheck, title: "Shown once", body: "Keys start with tly_. thin.ly keeps a fingerprint, not the key, so copy it when you make it." },
+            { icon: MousePointerClick, title: "Read-only keys", body: "They can only read. And no key can make or revoke other keys." },
+            { icon: Terminal, title: "Posts per key", body: "Each key can create up to 60 posts an hour." },
+          ].map((item) => (
+            <li key={item.title} className="rounded-bento bg-canvas-2 p-6 shadow-bento-sm dark:bg-zinc-900">
+              <item.icon className="h-5 w-5 text-violetBrand dark:text-violetBrand-2" aria-hidden="true" />
+              <h3 className="mt-3 font-display text-[18px] font-bold tracking-[-0.015em]">{item.title}</h3>
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-3 dark:text-zinc-400">{item.body}</p>
+            </li>
+          ))}
+        </ul>
+      </Block>
+
+      {/* ── Extension ────────────────────────────────────────────────────── */}
+      {extensionUrl && (
+        <Block
+          id="extension"
+          eyebrow="Browser extension"
+          title="Shorten from any page"
+          lead="Turn the page you're on, or any link you right-click, into a tracked link filed under a campaign, already copied."
+        >
+          <a href={extensionUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("brand", "lg")}>
+            <Puzzle className="h-4 w-4" aria-hidden="true" /> Add to Chrome
+          </a>
+        </Block>
+      )}
+
+      {/* ── More ─────────────────────────────────────────────────────────── */}
+      <Block id="more" eyebrow="More" title="Elsewhere on thin.ly" lead="Everything else you might be looking for.">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { to: FEATURES_ROUTE, title: "Every feature", body: "Everything a page can do, in one list." },
+            { to: PLANS_ROUTE, title: "Plans", body: "What each plan includes, and the fee on each." },
+            { href: "/blog/", title: "Blog", body: "News and how-tos." },
+            { to: CONTACT_ROUTE, title: "Talk to us", body: "Questions, ideas or trouble? Send us a note." },
+          ].map((item) => {
+            const inner = (
+              <>
+                <span className="flex items-center justify-between gap-2 font-display text-[17px] font-bold tracking-[-0.015em]">
+                  {item.title}
+                  <ArrowRight className="h-4 w-4 text-ink-4 transition group-hover:translate-x-0.5 group-hover:text-ink dark:group-hover:text-white" aria-hidden="true" />
+                </span>
+                <span className="mt-1 text-[13.5px] leading-relaxed text-ink-3 dark:text-zinc-400">{item.body}</span>
+              </>
+            );
+            const card =
+              "group flex h-full flex-col rounded-bento bg-canvas-2 p-5 shadow-bento-sm transition hover:-translate-y-0.5 hover:shadow-bento dark:bg-zinc-900";
+            return (
+              <li key={item.title}>
+                {item.to ? (
+                  <Link to={item.to} className={card}>
+                    {inner}
+                  </Link>
+                ) : (
+                  <a href={item.href} className={card}>
+                    {inner}
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Block>
+    </main>
+  );
+}
+
+function Block({ id, eyebrow, title, lead, children }: { id: string; eyebrow: string; title: string; lead: string; children: ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-20 px-5 py-12">
+      <div className="mx-auto max-w-[1140px]">
+        <SectionHead eyebrow={eyebrow} title={title} lead={lead} />
+        <div className="mt-8">{children}</div>
       </div>
-    </div>
+    </section>
   );
 }
