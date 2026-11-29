@@ -1,0 +1,901 @@
+// The composer (CREATOR_PAGES.md §2, phase 2): photos in, words on, out it
+// goes. Photos upload the moment they're added; alt text is suggested as they
+// arrive; "Write a caption" asks Claude for one. Post now, schedule it, or keep
+// it as a draft. Afterwards: the link, the QR code and a story image.
+//
+// The same page edits a post: /posts/:id/edit.
+import { listTiers } from "@/apis/memberships";
+import { createPost, describePhotos, getPost, PostApiError, PHOTO_ACCEPT, suggestCaption, updatePost } from "@/apis/posts";
+import MainLayout from "@/components/layouts/MainLayout";
+import { cx, inputClass } from "@/components/copilot/classes";
+import { Btn, BtnLink, ErrorNote, Pill, Surface } from "@/components/copilot/ui";
+import ShareSheet from "@/components/posts/ShareSheet";
+import { type ComposerPhoto, MAX_PHOTOS, photoSrc, photoState, usePhotoUploads } from "@/components/posts/composer/usePhotoUploads";
+import { dayKey, futureInput } from "@/components/posts/calendar/calendarDates";
+import { capMessage, capReached, schedulingCap } from "@/components/posts/calendar/schedulingCap";
+import { calendarPath, DASHBOARD_ROUTE, PLANS_ROUTE, postPath, POST_NEW_ROUTE, profilePath } from "@/routes";
+import type { StudioTier } from "@/types/memberships";
+import type { ComposeRequest, PostAspect, PostStatus, StudioPost } from "@/types/posts";
+import type { CommentsMode } from "@/types/social";
+import { moneyPer } from "@/utils/money";
+import { getCachedUser } from "@/utils/userCache";
+import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { type DragEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useCookies } from "react-cookie";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+
+const CAPTION_LIMIT = 2200;
+const ASPECTS: { value: PostAspect; label: string; ratio: string }[] = [
+  { value: "4:5", label: "Portrait", ratio: "4 / 5" },
+  { value: "1:1", label: "Square", ratio: "1 / 1" },
+  { value: "1.91:1", label: "Landscape", ratio: "1.91 / 1" },
+];
+
+function localInputValue(date: Date) {
+  const pad = (n: number) => `${n}`.padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+// A fresh composer for every visit, so "New post" after posting starts clean.
+export default function ComposerPage() {
+  const { key } = useLocation();
+  return <Composer key={key} />;
+}
+
+function Composer() {
+  const { id } = useParams();
+  const editingId = id ? Number(id) : null;
+  const navigate = useNavigate();
+  const [cookies] = useCookies(["token", "plan"]);
+  const token = cookies.token as string;
+  const user = getCachedUser();
+  const handle = user?.handle ?? "";
+  // Posts are managed on the creator's page; that's where the composer returns.
+  const myPage = handle ? profilePath(handle) : DASHBOARD_ROUTE;
+  const { photos, add, remove, move, setAlt, setFocal, load, discardUnposted } = usePhotoUploads(token);
+
+  const [editing, setEditing] = useState<StudioPost | null>(null);
+  const [loadingPost, setLoadingPost] = useState(Boolean(editingId));
+  const [selected, setSelected] = useState(0);
+  const [caption, setCaption] = useState("");
+  const [aspect, setAspect] = useState<PostAspect>("4:5");
+  const [askSupport, setAskSupport] = useState(false);
+  const [showCount, setShowCount] = useState(false);
+  // Who can comment (phase 4): everyone, supporters and members, or nobody.
+  const [commentsMode, setCommentsMode] = useState<CommentsMode>("everyone");
+  // Who sees it (phase 3): everyone, all members, or one tier and above.
+  const [audience, setAudience] = useState<"public" | "members">("public");
+  const [minTierId, setMinTierId] = useState<number | null>(null);
+  const [tiers, setTiers] = useState<StudioTier[] | null>(null);
+  // From the calendar (Phase 6): a new post set for the day picked there
+  // (?at=2026-11-30T09:00), ready to schedule.
+  const [searchParams] = useSearchParams();
+  const [planned] = useState(() => (editingId ? null : futureInput(searchParams.get("at"), new Date())));
+  const [scheduling, setScheduling] = useState(planned !== null);
+  const [scheduleAt, setScheduleAt] = useState(() => localInputValue(planned ?? new Date(Date.now() + 2 * 3600_000)));
+  const [saving, setSaving] = useState<PostStatus | null>(null);
+  const [error, setError] = useState<{ message: string; upgrade?: boolean } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [done, setDone] = useState<StudioPost | null>(null);
+
+  const [writing, setWriting] = useState(false);
+  const [tags, setTags] = useState<string[]>([]);
+  const [aiLeft, setAiLeft] = useState<number | null>(null);
+  const [aiOff, setAiOff] = useState(false);
+  const described = useRef(new Set<number>());
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+
+  // Editing: load the post into the composer.
+  useEffect(() => {
+    if (!editingId) return;
+    getPost(token, editingId)
+      .then((post) => {
+        setEditing(post);
+        load(post.photos);
+        post.photos.forEach((photo) => described.current.add(photo.id));
+        setCaption(post.caption ?? "");
+        setAspect(post.aspect);
+        setAskSupport(post.ask_for_support);
+        setShowCount(post.show_support_count);
+        setCommentsMode(post.comments_mode ?? "everyone");
+        setAudience(post.audience ?? "public");
+        setMinTierId(post.min_tier_id ?? null);
+        if (post.scheduled_at) setScheduleAt(localInputValue(new Date(post.scheduled_at)));
+      })
+      .catch(() => setError({ message: "That post couldn't be loaded." }))
+      .finally(() => setLoadingPost(false));
+  }, [editingId, token, load]);
+
+  // The creator's tiers, for "Who sees it", when memberships are on for them.
+  const membersOn = Boolean(user?.members_enabled);
+  useEffect(() => {
+    if (!membersOn) return;
+    listTiers(token)
+      .then((listing) => setTiers(listing.tiers))
+      .catch(() => setTiers([]));
+  }, [membersOn, token]);
+
+  // Alt text for the photos once they're all ready: one request for every
+  // photo that needs it. It doesn't use up the AI allowance (alt text is
+  // accessibility).
+  useEffect(() => {
+    if (aiOff) return;
+    if (photos.some((p) => ["uploading", "preparing"].includes(photoState(p)))) return;
+    const waiting = photos.filter((p) => photoState(p) === "ready" && p.media && !p.altText && !described.current.has(p.media.id));
+    if (waiting.length === 0) return;
+    waiting.forEach((p) => described.current.add(p.media!.id));
+    describePhotos(token, waiting.map((p) => p.media!.id))
+      .then(({ alt_texts, available }) => {
+        if (!available) setAiOff(true);
+        waiting.forEach((p) => {
+          const text = alt_texts[String(p.media!.id)];
+          if (text) setAlt(p.key, text, true);
+        });
+      })
+      .catch(() => {});
+  }, [photos, token, aiOff, setAlt]);
+
+  useEffect(() => {
+    if (selected > photos.length - 1) setSelected(Math.max(0, photos.length - 1));
+  }, [photos.length, selected]);
+
+  const states = photos.map(photoState);
+  const preparing = states.some((s) => s === "uploading" || s === "preparing");
+  const problem = states.includes("failed")
+    ? "Remove the photo that couldn't be used."
+    : states.includes("held")
+      ? "A photo is waiting for a review before it can be posted."
+      : null;
+  const current: ComposerPhoto | undefined = photos[selected];
+  const status: PostStatus = editing?.status ?? "draft";
+  const live = status === "published" || status === "archived";
+  // The plan's cap on posts waiting to go out (Free: 10). Moving a post
+  // that's already waiting takes no new place, so it never applies to one.
+  const cap = status === "scheduled" ? null : schedulingCap(cookies.plan);
+  const capped = capReached(cap);
+
+  const onFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    const message = add(files);
+    setNotice(message);
+    if (photos.length === 0) setSelected(0);
+  };
+
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    if (event.dataTransfer.files?.length) onFiles(event.dataTransfer.files);
+  };
+
+  const writeCaption = async () => {
+    const ready = photos.filter((p) => photoState(p) === "ready" && p.media).map((p) => p.media!.id);
+    if (ready.length === 0) return setError({ message: "Add a photo first, and wait for it to be ready." });
+    setWriting(true);
+    setError(null);
+    try {
+      const suggestion = await suggestCaption(token, ready, caption);
+      setCaption(suggestion.caption);
+      setTags(suggestion.tags);
+      setAiLeft(suggestion.ai.remaining);
+    } catch (err) {
+      const e = err instanceof PostApiError ? err : null;
+      setError({ message: e?.message ?? "Couldn't write a caption right now.", upgrade: e?.upgrade });
+    } finally {
+      setWriting(false);
+    }
+  };
+
+  const addTag = (tag: string) => {
+    setCaption((text) => (new RegExp(`#${tag}\\b`, "i").test(text) ? text : `${text.trimEnd()}${text.trim() ? " " : ""}#${tag}`));
+  };
+
+  const save = async (target: PostStatus) => {
+    setError(null);
+    if (photos.length === 0) return setError({ message: "Add at least one photo." });
+    if (photos.some((p) => !p.media)) return setError({ message: "Your photos are still uploading." });
+    const body: ComposeRequest = {
+      caption,
+      aspect,
+      ask_for_support: askSupport,
+      show_support_count: showCount,
+      comments_mode: commentsMode,
+      ...(membersOn ? { audience, min_tier_id: audience === "members" ? minTierId : null } : {}),
+      photo_ids: photos.map((p) => p.media!.id),
+      alt_texts: Object.fromEntries(photos.map((p) => [String(p.media!.id), p.altText])),
+      status: target,
+      ...(target === "scheduled" ? { scheduled_at: new Date(scheduleAt).toISOString() } : {}),
+    };
+    setSaving(target);
+    try {
+      const post = editing ? await updatePost(token, editing.id, body) : await createPost(token, body);
+      // Back to the page, where posts are managed (a draft opens the drafts).
+      if (target === "draft") {
+        navigate(`${myPage}?status=draft`, { replace: true });
+        return;
+      }
+      // Changes to a post that's already out: back to the page.
+      if (editing && (editing.status === "published" || editing.status === "archived")) {
+        navigate(editing.status === "archived" ? `${myPage}?status=archived` : myPage, { replace: true });
+        return;
+      }
+      setDone(post);
+    } catch (err) {
+      setError({ message: err instanceof PostApiError ? err.message : "That didn't save. Try again." });
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const cancel = () => {
+    discardUnposted();
+    navigate(myPage);
+  };
+
+  if (done) return <Done post={done} handle={handle} name={user?.name || handle} />;
+
+  return (
+    <MainLayout>
+      <div className="tly-ui min-h-full bg-canvas font-sans text-ink dark:bg-zinc-950 dark:text-zinc-100">
+        <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-2 sm:px-7">
+          <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <Link to={myPage} className="mb-2 inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink dark:text-zinc-400">
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Your page
+              </Link>
+              <h1 className="font-display text-[32px] font-bold leading-[1.05] tracking-[-0.03em]">
+                {editingId ? "Edit post" : "New post"}
+              </h1>
+            </div>
+            {editing?.status && editing.status !== "draft" && (
+              <Pill tone={editing.status === "published" ? "good" : editing.status === "scheduled" ? "info" : "neutral"} dot>
+                {editing.status === "published" ? "Posted" : editing.status === "scheduled" ? "Scheduled" : "Archived"}
+              </Pill>
+            )}
+          </header>
+
+          {loadingPost ? (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+              <div className="aspect-[4/5] animate-pulse rounded-bento bg-black/5 dark:bg-white/5" />
+              <div className="h-96 animate-pulse rounded-bento bg-black/5 dark:bg-white/5" />
+            </div>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+              {/* ── Photos ── */}
+              <Surface className="p-4 sm:p-5">
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept={PHOTO_ACCEPT}
+                  multiple
+                  className="sr-only"
+                  onChange={(e) => {
+                    onFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                {photos.length === 0 ? (
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragging(true);
+                    }}
+                    onDragLeave={() => setDragging(false)}
+                    onDrop={onDrop}
+                    className={cx(
+                      "flex aspect-[4/5] max-h-[560px] w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed text-center transition sm:aspect-[5/4]",
+                      dragging ? "border-violetBrand bg-lilac-2/60" : "border-dashline dark:border-zinc-700",
+                    )}
+                  >
+                    <ImagePlus className="h-10 w-10 text-ink-3" aria-hidden="true" />
+                    <div className="font-display text-[20px] font-bold">Drop your photos here</div>
+                    <p className="max-w-xs text-[13.5px] text-ink-3 dark:text-zinc-400">
+                      Up to {MAX_PHOTOS}. They're turned upright and their location data is removed.
+                    </p>
+                    <Btn variant="primary" onClick={() => fileInput.current?.click()}>
+                      Choose photos
+                    </Btn>
+                  </div>
+                ) : (
+                  <div
+                    onDragOver={(e) => {
+                      if (dragFrom === null) e.preventDefault();
+                    }}
+                    onDrop={(e) => dragFrom === null && onDrop(e)}
+                  >
+                    {current && <FocalStage photo={current} aspect={aspect} onFocal={(x, y) => setFocal(current.key, x, y)} />}
+
+                    <div className="mt-3 flex flex-wrap gap-2" role="list" aria-label="Photos in this post">
+                      {photos.map((photo, index) => (
+                        <Thumb
+                          key={photo.key}
+                          photo={photo}
+                          index={index}
+                          count={photos.length}
+                          selected={index === selected}
+                          onSelect={() => setSelected(index)}
+                          onRemove={() => remove(photo.key)}
+                          onMove={(to) => {
+                            move(index, to);
+                            setSelected(to);
+                          }}
+                          onDragStart={() => setDragFrom(index)}
+                          onDropOn={() => {
+                            if (dragFrom !== null) {
+                              move(dragFrom, index);
+                              setSelected(index);
+                            }
+                            setDragFrom(null);
+                          }}
+                        />
+                      ))}
+                      {photos.length < MAX_PHOTOS && (
+                        <button
+                          type="button"
+                          onClick={() => fileInput.current?.click()}
+                          className="flex h-[76px] w-[62px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-dashline text-[11px] text-ink-3 transition hover:border-ink/40 dark:border-zinc-700"
+                        >
+                          <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                          Add
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <span className="text-[12.5px] font-medium text-ink-3 dark:text-zinc-400">Shape</span>
+                      {ASPECTS.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => setAspect(option.value)}
+                          aria-pressed={aspect === option.value}
+                          className={cx(
+                            "rounded-full px-3 py-1.5 text-[12.5px] font-medium transition",
+                            aspect === option.value
+                              ? "bg-ink text-canvas-2 dark:bg-zinc-100 dark:text-zinc-900"
+                              : "bg-black/[0.04] text-ink-2 hover:bg-black/[0.08] dark:bg-white/5 dark:text-zinc-300",
+                          )}
+                        >
+                          {option.label} <span className="opacity-60">{option.value}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    {current && (
+                      <label className="mt-4 block">
+                        <span className="flex items-center gap-2 text-[13px] font-medium">
+                          Describe photo {selected + 1} for people who can't see it
+                          {current.altSuggested && (
+                            <Pill tone="brand">
+                              <Sparkles className="h-3 w-3" aria-hidden="true" /> Suggested
+                            </Pill>
+                          )}
+                        </span>
+                        <textarea
+                          rows={2}
+                          maxLength={500}
+                          value={current.altText}
+                          onChange={(e) => setAlt(current.key, e.target.value)}
+                          placeholder={photoState(current) === "ready" && !aiOff ? "Writing a description…" : "A person laughing on a beach at sunset"}
+                          className={`${inputClass} mt-1.5 resize-none`}
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+              </Surface>
+
+              {/* ── Words and posting ── */}
+              <div className="space-y-4">
+                <Surface className="p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="caption" className="text-[13px] font-medium">
+                      Caption
+                    </label>
+                    <span className={cx("font-mono text-[11px]", caption.length > CAPTION_LIMIT ? "text-coral-d" : "text-ink-4")}>
+                      {caption.length}/{CAPTION_LIMIT}
+                    </span>
+                  </div>
+                  <textarea
+                    id="caption"
+                    rows={5}
+                    value={caption}
+                    onChange={(e) => setCaption(e.target.value)}
+                    placeholder="Say something about it — #tags and @mentions work."
+                    className={`${inputClass} mt-1.5 resize-y`}
+                  />
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <Btn variant="brand" size="sm" onClick={writeCaption} loading={writing} disabled={aiOff || photos.length === 0}>
+                      {!writing && <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {caption.trim() ? "Write it for me" : "Write a caption"}
+                    </Btn>
+                    <span className="text-[12px] text-ink-3 dark:text-zinc-400">
+                      {aiOff
+                        ? "Suggestions aren't switched on here yet."
+                        : aiLeft !== null
+                          ? `${aiLeft} AI ${aiLeft === 1 ? "run" : "runs"} left this month`
+                          : "Uses one AI run. Your words, if any, guide it."}
+                    </span>
+                  </div>
+                  {tags.length > 0 && (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[12px] text-ink-3">Tags:</span>
+                      {tags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => addTag(tag)}
+                          className="rounded-full bg-lilac-2 px-2.5 py-1 text-[12px] font-medium text-lilac-d transition hover:bg-lilac dark:bg-violetBrand/20 dark:text-violet-200"
+                        >
+                          #{tag}
+                        </button>
+                      ))}
+                      <button type="button" onClick={() => tags.forEach(addTag)} className="text-[12px] font-medium text-ink-3 underline">
+                        Add all
+                      </button>
+                    </div>
+                  )}
+                </Surface>
+
+                <Surface className="space-y-3 p-4 sm:p-5">
+                  <Toggle
+                    checked={askSupport}
+                    onChange={setAskSupport}
+                    title="Ask for support on this post"
+                    hint="Puts “Support this post” up front in the post. What it brings shows in your numbers."
+                  />
+                  <Toggle
+                    checked={showCount}
+                    onChange={setShowCount}
+                    title="Show how many supported after it"
+                    hint="“12 people supported after this post”, under the caption."
+                  />
+                  {membersOn ? (
+                    <WhoSeesIt
+                      tiers={tiers}
+                      audience={audience}
+                      minTierId={minTierId}
+                      onChange={(next, tierId) => {
+                        setAudience(next);
+                        setMinTierId(tierId);
+                      }}
+                    />
+                  ) : (
+                    <p className="text-[12.5px] text-ink-3 dark:text-zinc-400">Everyone who visits your page can see it.</p>
+                  )}
+                  <WhoCanComment mode={commentsMode} onChange={setCommentsMode} />
+                </Surface>
+
+                <Surface className="p-4 sm:p-5">
+                  {notice && <p className="mb-2 text-[12.5px] text-ink-3">{notice}</p>}
+                  {error && (
+                    <div className="mb-3">
+                      <ErrorNote message={error.message} upgrade={error.upgrade} />
+                    </div>
+                  )}
+                  {(problem || preparing) && photos.length > 0 && (
+                    <p className="mb-3 flex items-center gap-1.5 text-[12.5px] text-ink-3 dark:text-zinc-400">
+                      {problem ? <TriangleAlert className="h-3.5 w-3.5 text-coral-d" aria-hidden="true" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                      {problem ?? "Preparing your photos…"}
+                    </p>
+                  )}
+
+                  {scheduling && !live && (
+                    <label className="mb-3 block">
+                      <span className="text-[13px] font-medium">Post it on</span>
+                      <input
+                        type="datetime-local"
+                        value={scheduleAt}
+                        min={localInputValue(new Date(Date.now() + 5 * 60_000))}
+                        onChange={(e) => setScheduleAt(e.target.value)}
+                        className={`${inputClass} mt-1.5`}
+                      />
+                    </label>
+                  )}
+                  {scheduling && !live && cap && (
+                    <p className={cx("mb-3 text-[12.5px]", capped ? "text-coral-d" : "text-ink-3 dark:text-zinc-400")} role={capped ? "alert" : undefined}>
+                      {capped
+                        ? `${capMessage(cap)} Post this one now or save it as a draft, or `
+                        : `You have ${cap.used} of ${cap.limit} scheduled posts on ${cap.plan}. `}
+                      <Link to={PLANS_ROUTE} className="font-semibold text-ink underline underline-offset-2 dark:text-zinc-100">
+                        {capped ? "upgrade to schedule as many as you like" : "Paid plans have no limit"}
+                      </Link>
+                      {capped ? "." : null}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {live ? (
+                      <Btn variant="primary" onClick={() => save(status)} loading={saving === status} disabled={preparing || Boolean(problem)}>
+                        Save changes
+                      </Btn>
+                    ) : scheduling ? (
+                      <>
+                        <Btn variant="primary" onClick={() => save("scheduled")} loading={saving === "scheduled"} disabled={preparing || Boolean(problem) || capped}>
+                          Schedule
+                        </Btn>
+                        <Btn variant="ghost" onClick={() => setScheduling(false)}>
+                          Back
+                        </Btn>
+                      </>
+                    ) : (
+                      <>
+                        <Btn variant="primary" onClick={() => save("published")} loading={saving === "published"} disabled={preparing || Boolean(problem)}>
+                          Post now
+                        </Btn>
+                        <Btn variant="soft" onClick={() => setScheduling(true)} disabled={saving !== null}>
+                          Schedule…
+                        </Btn>
+                        <Btn variant="ghost" onClick={() => save("draft")} loading={saving === "draft"} disabled={photos.some((p) => !p.media)}>
+                          {status === "scheduled" ? "Move to drafts" : "Save draft"}
+                        </Btn>
+                      </>
+                    )}
+                    {!editing && (
+                      <Btn variant="ghost" onClick={cancel} className="ml-auto">
+                        Cancel
+                      </Btn>
+                    )}
+                  </div>
+                </Surface>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </MainLayout>
+  );
+}
+
+// The selected photo, whole, with its focal point: tap where the eye should
+// go. Beside it, how it will look in the grid (4:5) and in the post.
+function FocalStage({ photo, aspect, onFocal }: { photo: ComposerPhoto; aspect: PostAspect; onFocal: (x: number, y: number) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const src = photoSrc(photo, "w1080");
+  const state = photoState(photo);
+  const fx = photo.media?.focal_x ?? 0.5;
+  const fy = photo.media?.focal_y ?? 0.5;
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const ratio = ASPECTS.find((a) => a.value === aspect)?.ratio ?? "4 / 5";
+  const position = `${Math.round(fx * 100)}% ${Math.round(fy * 100)}%`;
+
+  // Where the photo sits inside the box (object-fit: contain), to turn a
+  // click into a point on the photo.
+  const frame = useMemo(() => {
+    const el = box.current;
+    if (!el || !natural) return null;
+    const bw = el.clientWidth;
+    const bh = el.clientHeight;
+    const scale = Math.min(bw / natural.w, bh / natural.h);
+    const w = natural.w * scale;
+    const h = natural.h * scale;
+    return { left: (bw - w) / 2, top: (bh - h) / 2, w, h };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [natural, photo.key]);
+
+  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (state !== "ready" || !frame || !box.current) return;
+    const rect = box.current.getBoundingClientRect();
+    const x = (event.clientX - rect.left - frame.left) / frame.w;
+    const y = (event.clientY - rect.top - frame.top) / frame.h;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    onFocal(Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000);
+  };
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px]">
+      <div
+        ref={box}
+        onClick={onClick}
+        className={cx(
+          "relative flex aspect-[4/5] max-h-[520px] w-full items-center justify-center overflow-hidden rounded-2xl bg-black/[0.04] dark:bg-white/5 sm:aspect-[5/4]",
+          state === "ready" && "cursor-crosshair",
+        )}
+        title={state === "ready" ? "Tap the part that matters most — it stays in view" : undefined}
+      >
+        {src ? (
+          <img
+            src={src}
+            alt={photo.altText || "Photo being added"}
+            className="max-h-full max-w-full object-contain"
+            onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          />
+        ) : (
+          <Loader2 className="h-6 w-6 animate-spin text-ink-3" aria-hidden="true" />
+        )}
+        {state === "ready" && frame && (
+          <span
+            className="pointer-events-none absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-[0_0_0_2px_rgba(0,0,0,0.35)]"
+            style={{ left: frame.left + fx * frame.w, top: frame.top + fy * frame.h }}
+            aria-hidden="true"
+          />
+        )}
+        {state !== "ready" && (
+          <div className="absolute inset-x-3 bottom-3 rounded-xl bg-black/60 px-3 py-2 text-[12.5px] text-white">
+            {state === "uploading" && `Uploading… ${Math.round(photo.progress * 100)}%`}
+            {state === "preparing" && "Making it upright and removing location data…"}
+            {state === "held" && "This photo is waiting for a review."}
+            {state === "failed" && (photo.error || "This photo couldn't be used.")}
+          </div>
+        )}
+      </div>
+      <div className="flex gap-3 sm:flex-col">
+        <figure className="w-[96px] sm:w-full">
+          <div className="aspect-[4/5] overflow-hidden rounded-lg bg-black/5" style={{ background: photo.media?.dominant_color ?? undefined }}>
+            {src && <img src={src} alt="" className="h-full w-full object-cover" style={{ objectPosition: position }} />}
+          </div>
+          <figcaption className="mt-1 text-[11px] text-ink-3">In your grid</figcaption>
+        </figure>
+        <figure className="w-[96px] sm:w-full">
+          <div className="overflow-hidden rounded-lg bg-black/5" style={{ aspectRatio: ratio, background: photo.media?.dominant_color ?? undefined }}>
+            {src && <img src={src} alt="" className="h-full w-full object-cover" style={{ objectPosition: position }} />}
+          </div>
+          <figcaption className="mt-1 text-[11px] text-ink-3">In the post</figcaption>
+        </figure>
+      </div>
+    </div>
+  );
+}
+
+function Thumb({
+  photo,
+  index,
+  count,
+  selected,
+  onSelect,
+  onRemove,
+  onMove,
+  onDragStart,
+  onDropOn,
+}: {
+  photo: ComposerPhoto;
+  index: number;
+  count: number;
+  selected: boolean;
+  onSelect: () => void;
+  onRemove: () => void;
+  onMove: (to: number) => void;
+  onDragStart: () => void;
+  onDropOn: () => void;
+}) {
+  const state = photoState(photo);
+  const src = photoSrc(photo, "w320");
+  return (
+    <div
+      role="listitem"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move";
+        onDragStart();
+      }}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onDropOn();
+      }}
+      className={cx(
+        "group relative h-[76px] w-[62px] overflow-hidden rounded-xl ring-2 transition",
+        selected ? "ring-ink dark:ring-zinc-100" : "ring-transparent",
+      )}
+    >
+      <button type="button" onClick={onSelect} className="block h-full w-full" aria-label={`Photo ${index + 1} of ${count}${selected ? ", selected" : ""}`}>
+        {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : <span className="block h-full w-full bg-black/5" />}
+      </button>
+      {state !== "ready" && (
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 text-white">
+          {state === "failed" || state === "held" ? <TriangleAlert className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
+        </span>
+      )}
+      {state === "ready" && !photo.altText && (
+        <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/60 px-1 text-[9px] font-semibold text-white">ALT</span>
+      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        className="absolute right-0.5 top-0.5 rounded-full bg-black/60 p-1 text-white opacity-0 transition focus:opacity-100 group-hover:opacity-100"
+        aria-label={`Remove photo ${index + 1}`}
+      >
+        <Trash2 className="h-3 w-3" />
+      </button>
+      {selected && count > 1 && (
+        <span className="absolute inset-x-0 bottom-0 flex justify-between">
+          <button type="button" disabled={index === 0} onClick={() => onMove(index - 1)} className="bg-black/50 p-0.5 text-white disabled:opacity-0" aria-label="Move earlier">
+            <ArrowLeft className="h-3 w-3" />
+          </button>
+          <button type="button" disabled={index === count - 1} onClick={() => onMove(index + 1)} className="bg-black/50 p-0.5 text-white disabled:opacity-0" aria-label="Move later">
+            <ArrowRight className="h-3 w-3" />
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange, title, hint }: { checked: boolean; onChange: (value: boolean) => void; title: string; hint: string }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3">
+      <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span
+        aria-hidden="true"
+        className="mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-black/15 p-0.5 transition peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-violetBrand dark:bg-white/15 dark:peer-checked:bg-zinc-100"
+      >
+        <span className={cx("h-4 w-4 rounded-full bg-white shadow transition dark:bg-zinc-900", checked && "translate-x-4")} />
+      </span>
+      <span>
+        <span className="block text-[13.5px] font-medium">{title}</span>
+        <span className="block text-[12.5px] text-ink-3 dark:text-zinc-400">{hint}</span>
+      </span>
+    </label>
+  );
+}
+
+// "Who sees it" (CREATOR_PAGES.md §2, phase 3). Members-only posts show
+// everyone else a blurred preview and the way to join; members get an email
+// when one goes out. A tier "and above" opens to that tier and pricier ones.
+function WhoSeesIt({
+  tiers,
+  audience,
+  minTierId,
+  onChange,
+}: {
+  tiers: StudioTier[] | null;
+  audience: "public" | "members";
+  minTierId: number | null;
+  onChange: (audience: "public" | "members", minTierId: number | null) => void;
+}) {
+  const active = (tiers ?? []).filter((tier) => tier.active).sort((a, b) => a.monthly_cents - b.monthly_cents);
+  // A post kept for a tier that has since been retired still says so.
+  const retired = minTierId !== null && !active.some((tier) => tier.id === minTierId) ? tiers?.find((tier) => tier.id === minTierId) : undefined;
+  const options: { key: string; label: string; audience: "public" | "members"; tierId: number | null }[] = [
+    { key: "public", label: "Everyone", audience: "public", tierId: null },
+    { key: "members", label: "All members", audience: "members", tierId: null },
+    ...[...active, ...(retired ? [retired] : [])].map((tier) => ({
+      key: `tier-${tier.id}`,
+      label: tier.active ? `${tier.name} and above` : `${tier.name} and above (retired)`,
+      audience: "members" as const,
+      tierId: tier.id,
+    })),
+  ];
+  const chosen = (option: (typeof options)[number]) => option.audience === audience && (audience === "public" || option.tierId === minTierId);
+  const tier = minTierId !== null ? tiers?.find((t) => t.id === minTierId) : undefined;
+
+  return (
+    <fieldset className="border-t border-dashline pt-3 dark:border-zinc-800">
+      <legend className="sr-only">Who sees it</legend>
+      <div aria-hidden="true" className="mb-2 text-[13.5px] font-medium">
+        Who sees it
+      </div>
+      {tiers === null ? (
+        <div className="h-8 w-48 animate-pulse rounded-full bg-black/5 dark:bg-white/5" />
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {options.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={chosen(option)}
+              onClick={() => onChange(option.audience, option.tierId)}
+              className={cx(
+                "rounded-full px-3 py-1.5 text-[12.5px] font-medium transition",
+                chosen(option)
+                  ? "bg-ink text-canvas-2 dark:bg-zinc-100 dark:text-zinc-900"
+                  : "bg-black/[0.04] text-ink-2 hover:bg-black/[0.08] dark:bg-white/5 dark:text-zinc-300",
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="mt-2 text-[12.5px] text-ink-3 dark:text-zinc-400">
+        {audience === "public"
+          ? "Everyone who visits your page can see it."
+          : tier
+            ? `Members of ${tier.name} (${moneyPer(tier.price_cents, tier.currency, tier.interval)}) and pricier tiers see it in full. Everyone else sees a blurred preview and how to join. Members get an email when it's posted.`
+            : "Every member sees it in full. Everyone else sees a blurred preview and how to join. Members get an email when it's posted."}
+      </p>
+      {tiers !== null && active.length === 0 && (
+        <p className="mt-1.5 text-[12.5px] text-ink-3 dark:text-zinc-400">
+          No tiers yet — people can still join by making their support monthly.{" "}
+          <Link
+            to={getCachedUser()?.handle ? `${profilePath(getCachedUser()!.handle!)}#members` : DASHBOARD_ROUTE}
+            className="font-medium text-ink underline underline-offset-2 dark:text-zinc-100"
+          >
+            Set up tiers
+          </Link>
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+// "Who can comment" (CREATOR_PAGES.md §2, phase 4). Comments show straight
+// away; you can remove any of them, or block whoever wrote one.
+const COMMENT_OPTIONS: { mode: CommentsMode; label: string; hint: string }[] = [
+  { mode: "everyone", label: "Everyone", hint: "Anyone signed in to thin.ly can comment and reply." },
+  { mode: "supporters", label: "Supporters and members", hint: "Only people who have supported you or are members can comment." },
+  { mode: "off", label: "Off", hint: "Nobody can comment. Comments already there stay hidden until you turn them back on." },
+];
+
+function WhoCanComment({ mode, onChange }: { mode: CommentsMode; onChange: (mode: CommentsMode) => void }) {
+  const chosen = COMMENT_OPTIONS.find((option) => option.mode === mode) ?? COMMENT_OPTIONS[0];
+  return (
+    <fieldset className="border-t border-dashline pt-3 dark:border-zinc-800">
+      <legend className="sr-only">Who can comment</legend>
+      <div aria-hidden="true" className="mb-2 text-[13.5px] font-medium">
+        Who can comment
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {COMMENT_OPTIONS.map((option) => (
+          <button
+            key={option.mode}
+            type="button"
+            aria-pressed={option.mode === mode}
+            onClick={() => onChange(option.mode)}
+            className={cx(
+              "rounded-full px-3 py-1.5 text-[12.5px] font-medium transition",
+              option.mode === mode
+                ? "bg-ink text-canvas-2 dark:bg-zinc-100 dark:text-zinc-900"
+                : "bg-black/[0.04] text-ink-2 hover:bg-black/[0.08] dark:bg-white/5 dark:text-zinc-300",
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-[12.5px] text-ink-3 dark:text-zinc-400">{chosen.hint}</p>
+    </fieldset>
+  );
+}
+
+function Done({ post, handle, name }: { post: StudioPost; handle: string; name: string }) {
+  const scheduled = post.status === "scheduled";
+  return (
+    <MainLayout>
+      <div className="tly-ui min-h-full bg-canvas font-sans text-ink dark:bg-zinc-950 dark:text-zinc-100">
+        <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-6 sm:px-7">
+          <Surface className="p-6 sm:p-8">
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-mint-2 text-mint-d" aria-hidden="true">
+                <Check className="h-6 w-6" />
+              </span>
+              <div>
+                <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em]">
+                  {scheduled ? "Scheduled" : "It's on your page"}
+                </h1>
+                <p className="text-[13.5px] text-ink-3 dark:text-zinc-400">
+                  {scheduled && post.scheduled_at
+                    ? `It goes out ${new Date(post.scheduled_at).toLocaleString(undefined, { weekday: "long", hour: "numeric", minute: "2-digit", month: "short", day: "numeric" })}. Its link works from now on.`
+                    : "Share it anywhere: every click and supporter it brings shows in your numbers."}
+                </p>
+              </div>
+            </div>
+            <div className="mt-6">
+              <ShareSheet post={post} handle={handle} name={name} />
+            </div>
+            <div className="mt-6 flex flex-wrap gap-2 border-t border-dashline pt-5 dark:border-zinc-800">
+              {post.code && !scheduled && (
+                <BtnLink to={postPath(handle, post.code)} variant="primary">
+                  See it
+                </BtnLink>
+              )}
+              {scheduled && post.scheduled_at && (
+                <BtnLink to={calendarPath(dayKey(new Date(post.scheduled_at)))} variant="primary">
+                  See it on your calendar
+                </BtnLink>
+              )}
+              <BtnLink to={scheduled ? `${profilePath(handle)}?status=scheduled` : profilePath(handle)} variant="soft">
+                Back to your page
+              </BtnLink>
+              <BtnLink to={POST_NEW_ROUTE} variant="ghost">
+                New post
+              </BtnLink>
+            </div>
+          </Surface>
+        </div>
+      </div>
+    </MainLayout>
+  );
+}

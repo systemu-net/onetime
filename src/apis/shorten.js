@@ -1,4 +1,5 @@
 import { API_URL } from './config';
+import { planLimitFrom } from '../utils/planLimit';
 
 export const shortenApi = async (jwtToken, bodyObject) => {
   const requestOptions = {
@@ -20,8 +21,12 @@ export const shortenApi = async (jwtToken, bodyObject) => {
       return ['', 'Invalid URL.'];
     }
 
+    if (response.status === 429) {
+      return ['', await planLimitFrom(response)];
+    }
+
     const errorMessage = await response.json();
-    return ['', `Server side error: ${errorMessage.message}`];
+    return ['', errorMessage.error || errorMessage.message || 'Something went wrong. Try again.'];
   } catch (error) {
     return ['', `Server down: ${error}`];
   }

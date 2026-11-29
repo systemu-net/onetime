@@ -1,461 +1,433 @@
+// Plans and pricing, in the app ("Your plan", with what's used this month)
+// and on the public pricing page. Pick monthly or yearly, see the four plans
+// at a glance, compare them in full, and upgrade through Stripe Checkout
+// (POST /api/v1/checkouts with the plan's lookup key, "creator" or
+// "creator_year"). The plans' numbers live in pricing/plans.ts.
+import { getCurrentUserApi } from "@/apis/authentication";
 import { API_URL } from "@/apis/config";
 import { Radio, RadioGroup } from "@headlessui/react";
-import { CheckBadgeIcon, CheckIcon } from "@heroicons/react/20/solid";
-import { Crown } from "lucide-react";
-import { useState } from "react";
+import { CheckBadgeIcon } from "@heroicons/react/20/solid";
+import { Check, ChevronDown, HandCoins, Link2, Minus, Sparkles, Users } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { useCookies } from "react-cookie";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useNotification } from "../Notifications";
-import { LOGIN_ROUTE } from "../routes";
+import { BILLING_ROUTE, LOGIN_ROUTE, REGISTER_ROUTE } from "../routes";
+import { COMPARE, FAQ, PLAN_ORDER, PLANS, type Cell, type Plan, type PlanId } from "./pricing/plans";
+import "./pricing/pricing.css";
 
-type Frequency = {
-  value: "monthly" | "annually";
-  label: string;
-  priceSuffix: string;
-};
-
-type Tier = {
-  name: string;
-  id: string;
-  href: string;
-  price: { monthly: string; annually: string };
-  description: string;
-  features: string[];
-  mostPopular: boolean;
-};
-
+type Frequency = "monthly" | "annually";
 type TierState = "free" | "current" | "upgrade" | "downgrade";
+type Feature = { name: string; limit: number | null; used: number };
+type PlanInfo = { name?: string; features?: Feature[] };
 
-const PLAN_RANK: Record<string, number> = {
-  free: 0,
-  creator: 1,
-  influencer: 2,
-  business: 3,
-};
+const RANK: Record<string, number> = { free: 0, creator: 1, influencer: 2, business: 3 };
+const ICONS = { fee: HandCoins, members: Users, links: Link2, ai: Sparkles };
 
-const frequencies: Frequency[] = [
-  { value: "monthly", label: "Monthly", priceSuffix: "/month" },
-  { value: "annually", label: "Annually", priceSuffix: "/year" },
+// What's used of the plan this month, from the plan cookie
+// (GET /api/v1/current_user → plan.features), shown in the app.
+const METERS: { name: string; label: string }[] = [
+  { name: "ai_runs", label: "AI copy runs this month" },
+  { name: "links", label: "Links, last 30 days" },
+  { name: "qr_codes", label: "QR codes, last 30 days" },
+  { name: "campaigns", label: "Campaigns" },
 ];
 
-const tiers: Tier[] = [
-  {
-    name: "Free",
-    id: "free",
-    href: "#",
-    price: { monthly: "$0", annually: "$0" },
-    description: "Free plan:",
-    features: [
-      "30 links/month",
-      "30 QR Codes/month",
-      "1 custom landing pages",
-      "3 link campaigns",
-      "7 days of click & scan data",
-      "Google Safe Browsing API protection",
-    ],
-    mostPopular: false,
-  },
-  {
-    name: "Creator",
-    id: "creator",
-    href: "#",
-    price: { monthly: "$9", annually: "$90" },
-    description: "Everything in Free, plus:",
-    features: [
-      "Verified checkmark",
-      "300 links/month",
-      "300 QR Codes/month",
-      "3 custom landing pages",
-      "10 link campaigns",
-      "30 days of click & scan data",
-      "City-level & device type click & scan data",
-      "Post-click analytics: see what users do after clicking",
-      "Google Safe Browsing API protection",
-    ],
-    mostPopular: true,
-  },
-  {
-    name: "Influencer",
-    id: "influencer",
-    href: "#",
-    price: { monthly: "$29", annually: "$290" },
-    description: "Everything in Creator, plus:",
-    features: [
-      "Verified checkmark",
-      "1000 links/month",
-      "1000 QR Codes/month",
-      "10 custom landing pages",
-      "30 link campaigns",
-      "90 days of click & scan data",
-      // 'Bulk link shortening',
-      "City-level & device type click & scan data",
-      "Post-click analytics: see what users do after clicking",
-      "Google Safe Browsing API protection",
-    ],
-    mostPopular: false,
-  },
-  {
-    name: "Business",
-    id: "business",
-    href: "#",
-    price: { monthly: "$99", annually: "$990" },
-    description: "Everything in Influencer, plus:",
-    features: [
-      "Verified checkmark",
-      "3000 links/month",
-      "3000 QR Codes/month",
-      "30 custom landing pages",
-      "100 link campaigns",
-      "6 months of click & scan data",
-      "API access for integrations",
-      "Custom branded domains",
-      "Advanced reporting & data exports",
-      "Priority support",
-      "Post-click analytics: see what users do after clicking",
-      "Google Safe Browsing API protection",
-    ],
-    mostPopular: false,
-  },
-  // {
-  //   name: 'Enterprise',
-  //   id: 'enterprise',
-  //   href: '#',
-  //   price: { monthly: '$999', annually: '$9990' },
-  //   description: 'Everything in Premium, plus:',
-  //   features: [
-  //     'High-volume API & webhook access',
-  //     '99.9% SLA uptime',
-  //     '2000 QR Codes/month',
-  //     '20000 links/month',
-  //     '50 custom landing pages',
-  //     'Advanced analytics',
-  //     '1-hour, dedicated support response time',
-  //     'Custom reporting tools',
-  //   ],
-  //   mostPopular: false,
-  // },
-];
-
-function classNames(...classes: string[]) {
-  return classes.filter(Boolean).join(" ");
+function money(amount: number) {
+  return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
 }
 
-function isVerifiedFeature(feature: string) {
-  return feature === "Verified checkmark";
-}
-
-function isCampaignFeature(feature: string) {
-  return [
-    "3 link campaigns",
-    "10 link campaigns",
-    "30 link campaigns",
-    "100 link campaigns",
-  ].includes(feature);
+function planName(id: string) {
+  return PLANS.find((plan) => plan.id === id)?.name ?? "Free";
 }
 
 export default function Pricing({ inline }: { inline?: boolean }) {
-  const [frequency, setFrequency] = useState<"monthly" | "annually">("monthly");
+  const [frequency, setFrequency] = useState<Frequency>("monthly");
   const [cookies, setCookie] = useCookies(["token", "plan"]);
-  const [loading, setLoading] = useState(false);
+  const [loadingId, setLoadingId] = useState<PlanId | null>(null);
   const navigate = useNavigate();
   const { addNotification } = useNotification();
+  const compareId = useId();
 
-  const currentPlanName = (cookies.plan?.name || "free").toLowerCase();
-  const currentPlanRank = PLAN_RANK[currentPlanName] ?? 0;
+  const signedIn = Boolean(cookies.token);
 
-  const getTierState = (tier: Tier): TierState => {
-    if (tier.id === currentPlanName) return "current";
-    if (tier.id === "free") return "free";
-    const tierRank = PLAN_RANK[tier.id] ?? 0;
-    return tierRank > currentPlanRank ? "upgrade" : "downgrade";
+  // In the app, ask for the plan as it is now: the cookie can be older than
+  // this month's usage, or than a plan change Stripe has just confirmed.
+  const [fresh, setFresh] = useState<PlanInfo | null>(null);
+  useEffect(() => {
+    if (!inline || !cookies.token) return;
+    let live = true;
+    getCurrentUserApi(cookies.token).then(async ([response]) => {
+      if (!live || !response) return;
+      try {
+        const data = await (response as Response).json();
+        if (live && data?.user?.plan) setFresh(data.user.plan);
+      } catch {
+        // Keep showing what the cookie knows.
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [inline, cookies.token]);
+
+  const planInfo: PlanInfo = fresh ?? cookies.plan ?? {};
+  const currentId = String(planInfo.name || "free").toLowerCase();
+  const currentRank = RANK[currentId] ?? 0;
+  const features: Feature[] = Array.isArray(planInfo.features) ? planInfo.features : [];
+  const meters = METERS.flatMap((meter) => {
+    const feature = features.find((item) => item.name === meter.name);
+    return feature && typeof feature.limit === "number" && feature.limit > 0 ? [{ ...meter, ...feature }] : [];
+  });
+
+  const stateOf = (plan: Plan): TierState => {
+    if (signedIn && plan.id === currentId) return "current";
+    if (plan.id === "free") return "free";
+    return (RANK[plan.id] ?? 0) > currentRank ? "upgrade" : "downgrade";
   };
 
-  const getButtonText = (state: TierState, tierName: string): string => {
-    switch (state) {
-      case "current":
-        return "✓ Current Plan";
-      case "free":
-        return "Free Plan";
-      case "upgrade":
-        return `Upgrade to ${tierName}`;
-      case "downgrade":
-        return `Downgrade to ${tierName}`;
-    }
-  };
+  // The plan to compare first on phones: the next one up from yours.
+  const nextUp = PLAN_ORDER[Math.min(currentRank + 1, PLAN_ORDER.length - 1)];
+  const [focusPlan, setFocusPlan] = useState<PlanId>(signedIn ? nextUp : "creator");
 
-  const isTierDisabled = (state: TierState): boolean => {
-    return state === "current" || state === "free" || loading;
-  };
-
-  const handleClick = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (!cookies.token) {
-      return navigate(LOGIN_ROUTE);
-    }
-
-    const buttonValue = (event.target as HTMLButtonElement).value;
-    if (!buttonValue) return;
-
-    // Extract the tier id from the button value (e.g. "influencer_year" → "influencer")
-    const selectedTierId = buttonValue.replace(/_year$/, "");
-    const selectedTier = tiers.find((t) => t.id === selectedTierId);
-
-    setLoading(true);
-
+  const choose = async (plan: Plan) => {
+    if (!signedIn) return navigate(LOGIN_ROUTE);
+    setLoadingId(plan.id);
     try {
       const response = await fetch(`${API_URL}/api/v1/checkouts`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: cookies.token,
-        },
-        body: JSON.stringify({ lookup_key: buttonValue }),
+        headers: { "Content-Type": "application/json", Authorization: cookies.token },
+        body: JSON.stringify({ lookup_key: frequency === "monthly" ? plan.id : `${plan.id}_year` }),
       });
-
       const data = await response.json();
-
       if (response.ok) {
         if (data.url) {
-          // New subscription — redirect to Stripe Checkout
-          setLoading(false);
+          // A new subscription: on to Stripe Checkout.
           window.location.href = data.url;
           return;
         }
         if (data.client_secret) {
-          // 3D Secure required for upgrade payment
-          addNotification(
-            "Additional authentication required. Please complete the payment.",
-            "info",
-          );
+          addNotification("Additional authentication required. Please complete the payment.", "info");
           return;
         }
-        // Upgrade/downgrade success — optimistically update the plan cookie
-        // so the UI reflects the change immediately without waiting for the
-        // Stripe webhook to update the database.
-        if (selectedTier) {
-          setCookie("plan", {
-            ...cookies.plan,
-            name: selectedTier.name.toLowerCase(),
-          });
-        }
-        addNotification(
-          data.message || "Plan updated successfully!",
-          "success",
-        );
+        // Switched in place: show the new plan now rather than waiting for
+        // Stripe's webhook to reach the database.
+        setCookie("plan", { ...cookies.plan, name: plan.id });
+        setFresh((known) => (known ? { ...known, name: plan.id } : known));
+        addNotification(data.message || "Plan updated successfully!", "success");
       } else if (response.status === 422) {
-        addNotification(
-          data.message || "You are already subscribed to this plan.",
-          "warning",
-        );
+        addNotification(data.message || "You are already subscribed to this plan.", "warning");
       } else {
         addNotification(data.message || "Something went wrong.", "error");
       }
     } catch (error) {
-      addNotification(
-        error instanceof Error ? error.message : "Something went wrong.",
-        "error",
-      );
+      addNotification(error instanceof Error ? error.message : "Something went wrong.", "error");
     } finally {
-      setLoading(false);
+      setLoadingId(null);
     }
   };
 
+  const seeAll = () => document.getElementById(compareId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
   return (
-    <div
-      className={`bg-white dark:bg-zinc-950 ${inline ? "py-4" : "py-24 sm:py-32"}`}
-    >
-      <div className="mx-auto max-w-7xl px-6 lg:px-2 mb-12">
-        {!inline && (
-          <div className="mx-auto max-w-4xl text-center">
-            {/* <h2 className="text-base/7 font-semibold text-violet-600">Pricing</h2> */}
-            <p className="mt-2 text-balance text-5xl font-semibold tracking-tight text-primary dark:text-violet-400 sm:text-6xl">
-              Pricing that grows with you
-            </p>
-          </div>
-        )}
-        <p className="mx-auto mt-6 max-w-2xl text-pretty text-center text-lg font-medium text-gray-600 dark:text-gray-400 sm:text-xl/8">
-          Upgrade to benefit so much more from your short links, QR Codes &
-          Custom landing pages
+    <div className="tp-plans" data-inline={inline ? "" : undefined}>
+      <section className="tp-hero">
+        <div className="tp-hero-glow" aria-hidden="true" />
+        <p className="tp-eyebrow">{inline && signedIn ? "Your plan" : "Pricing"}</p>
+        <h1 className="tp-title">
+          {inline && signedIn ? (
+            <>
+              You're on <span className="tp-title-plan">{planName(currentId)}</span>
+            </>
+          ) : (
+            "Pricing that grows with you"
+          )}
+        </h1>
+        <p className="tp-sub">
+          Your page and support are free to start. Upgrade for a lower fee on supports, more membership tiers,
+          more links and more AI-written copy.
         </p>
-        <div className="mt-16 flex justify-center">
-          <fieldset aria-label="Payment frequency">
-            <RadioGroup
-              value={frequency}
-              onChange={setFrequency}
-              className="relative grid grid-cols-2 gap-x-2 rounded-full p-1 text-center text-sm/6
-                         font-semibold ring-1 ring-inset ring-gray-200 bg-gray-50 dark:bg-zinc-900"
-            >
-              <div
-                className="absolute inset-1 rounded-full bg-violet-600 transition-transform duration-300 ease-in-out"
-                style={{
-                  width: "calc(50% - 4px)",
-                  transform:
-                    frequency === "monthly"
-                      ? "translateX(0)"
-                      : "translateX(100%)",
-                }}
-              />
-              {frequencies.map((option) => (
-                <Radio
-                  key={option.value}
-                  value={option.value}
-                  className="relative z-10 cursor-pointer rounded-full px-3 py-2
-                             transition-colors duration-300
-                             text-gray-600 dark:text-white
-                             data-[checked]:text-white"
-                >
-                  {option.label}
-                </Radio>
-              ))}
-            </RadioGroup>
-          </fieldset>
-        </div>
-        <div className="isolate mx-auto mt-10 grid max-w-md grid-cols-1 gap-8 md:max-w-4xl md:grid-cols-2 lg:max-w-7xl lg:grid-cols-4 xl:mx-0 xl:max-w-none">
-          {tiers.map((tier) => {
-            const state = getTierState(tier);
-            const disabled = isTierDisabled(state);
-            return (
-              <div
-                key={tier.id}
-                className={classNames(
-                  state === "current"
-                    ? "ring-2 ring-green-500 shadow-2xl"
-                    : tier.mostPopular && !disabled
-                      ? "ring-2 ring-accent shadow-2xl"
-                      : "ring-1 ring-gray-200 dark:ring-zinc-700/80 shadow-2xl dark:shadow-black/40",
-                  !disabled ? "hover:ring-2 hover:ring-accent group" : "",
-                  "rounded-3xl p-8 transition-all duration-200 bg-white dark:bg-zinc-900",
-                )}
-              >
-                {state === "current" && (
-                  <span className="mb-4 inline-flex items-center rounded-full bg-green-100 dark:bg-green-900/40 px-3 py-1 text-xs font-semibold text-green-700 dark:text-green-400">
-                    Current Plan
+
+        <fieldset className="tp-toggle-wrap" aria-label="Payment frequency">
+          <RadioGroup value={frequency} onChange={setFrequency} className="tp-toggle" data-yearly={frequency === "annually" ? "" : undefined}>
+            <span className="tp-toggle-thumb" aria-hidden="true" />
+            <Radio value="monthly" className="tp-toggle-option">
+              Monthly
+            </Radio>
+            <Radio value="annually" className="tp-toggle-option">
+              Yearly <span className="tp-save">2 months free</span>
+            </Radio>
+          </RadioGroup>
+        </fieldset>
+
+        {inline && signedIn && meters.length > 0 && (
+          <ul className="tp-usage" aria-label="What you've used">
+            {meters.map((meter) => {
+              const share = Math.min(1, meter.used / (meter.limit as number));
+              return (
+                <li key={meter.name} className={share >= 1 ? "tp-meter tp-meter--full" : "tp-meter"}>
+                  <span className="tp-meter-label">{meter.label}</span>
+                  <span className="tp-meter-value">
+                    {meter.used} <span className="tp-meter-of">of {meter.limit}</span>
                   </span>
-                )}
-                <h3
-                  id={tier.id}
-                  className={classNames(
-                    state === "current"
-                      ? "text-green-700 dark:text-green-400"
-                      : tier.mostPopular
-                        ? "text-primary dark:text-zinc-100"
-                        : "text-gray-900 dark:text-zinc-100",
-                    "text-2xl/8 font-semibold",
-                  )}
-                >
-                  {tier.name}
-                </h3>
-                <p className="mt-6 flex items-baseline gap-x-1">
-                  <span className="text-4xl font-semibold tracking-tight text-gray-900 dark:text-zinc-100">
-                    {tier.price[frequency]}
+                  <span className="tp-meter-bar" aria-hidden="true">
+                    <span style={{ width: `${Math.max(share * 100, meter.used > 0 ? 4 : 0)}%` }} />
                   </span>
-                  <span className="text-sm/6 font-semibold text-gray-600 dark:text-gray-400">
-                    {
-                      frequencies.find((f) => f.value === frequency)
-                        ?.priceSuffix
-                    }
-                  </span>
-                </p>
-                <button
-                  value={`${tier.id}${frequency === "monthly" ? "" : "_year"}`}
-                  aria-describedby={tier.id}
-                  disabled={disabled}
-                  onClick={disabled ? undefined : handleClick}
-                  className={classNames(
-                    disabled
-                      ? state === "current"
-                        ? "bg-green-600 text-white cursor-default font-bold"
-                        : "bg-gray-200 dark:bg-zinc-700 text-gray-400 dark:text-zinc-500 cursor-default"
-                      : state === "downgrade"
-                        ? "text-primary dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-zinc-600 group-hover:bg-primary group-hover:text-white group-hover:ring-0"
-                        : tier.mostPopular
-                          ? "bg-accent text-primary shadow-sm group-hover:bg-primary group-hover:text-white"
-                          : "text-primary dark:text-white ring-1 ring-inset ring-accent group-hover:bg-primary group-hover:text-white group-hover:ring-0",
-                    "transition-all duration-200 w-full mt-6 block rounded-md px-3 py-2 text-center text-sm/6 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600",
-                  )}
-                >
-                  {loading ? "Processing..." : getButtonText(state, tier.name)}
-                </button>
-                {state === "downgrade" && (
-                  <p className="mt-2 text-xs text-center text-amber-600 dark:text-amber-400">
-                    Takes effect at end of billing period
-                  </p>
-                )}
-                <p className="mt-8 font-bold text-sm/6 text-gray-600 dark:text-zinc-200">
-                  {tier.description}
-                </p>
-                <ul
-                  role="list"
-                  className="mt-2 space-y-3 text-sm/6 text-gray-600 dark:text-zinc-300"
-                >
-                  {tier.features.map((feature) => (
-                    <li key={feature} className="flex gap-x-3">
-                      {isVerifiedFeature(feature) ? (
-                        <CheckBadgeIcon
-                          aria-hidden="true"
-                          className="h-6 w-5 flex-none text-[#1d9bf0]"
-                        />
-                      ) : (
-                        <CheckIcon
-                          aria-hidden="true"
-                          className="h-6 w-5 flex-none text-primary"
-                        />
-                      )}
-                      <span className="inline-flex items-center flex-wrap gap-y-1">
-                        {isVerifiedFeature(feature) ? (
-                          <span className="font-semibold text-[#1d9bf0]">{feature}</span>
-                        ) : (
-                          feature
-                        )}
-                        {isCampaignFeature(feature) && (
-                          <Crown
-                            size={15}
-                            fill="currentColor"
-                            className="ml-2 inline-block shrink-0 text-[#e0a92e]"
-                            aria-label="Featured"
-                          />
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section className="tp-cards" aria-label="Plans">
+        {PLANS.map((plan) => (
+          <PlanCard
+            key={plan.id}
+            plan={plan}
+            frequency={frequency}
+            state={stateOf(plan)}
+            signedIn={signedIn}
+            loading={loadingId === plan.id}
+            busy={loadingId !== null}
+            onChoose={() => choose(plan)}
+            onSeeAll={seeAll}
+          />
+        ))}
+      </section>
+
+      <section className="tp-compare" id={compareId} aria-labelledby={`${compareId}-title`}>
+        <h2 className="tp-section-title" id={`${compareId}-title`}>
+          Compare plans
+        </h2>
+
+        {/* Wide: the whole table. */}
+        <div className="tp-table-wrap">
+          <table className="tp-table">
+            <thead>
+              <tr>
+                <th scope="col" className="tp-table-corner">
+                  <span className="tp-visually-hidden">Feature</span>
+                </th>
+                {PLANS.map((plan) => (
+                  <th key={plan.id} scope="col" className={columnClass(plan, currentId, signedIn)}>
+                    <span className="tp-col-name">{plan.name}</span>
+                    <span className="tp-col-price">
+                      {plan.monthly === 0
+                        ? "$0"
+                        : frequency === "monthly"
+                          ? `${money(plan.monthly)}/mo`
+                          : `${money(plan.yearly / 12)}/mo`}
+                    </span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            {COMPARE.map((group) => (
+              <tbody key={group.group}>
+                <tr className="tp-group">
+                  <th scope="colgroup" colSpan={PLANS.length + 1}>
+                    {group.group}
+                  </th>
+                </tr>
+                {group.rows.map((row) => (
+                  <tr key={row.label}>
+                    <th scope="row">
+                      {row.label}
+                      {row.hint && <span className="tp-hint">{row.hint}</span>}
+                    </th>
+                    {PLANS.map((plan) => (
+                      <td key={plan.id} className={columnClass(plan, currentId, signedIn)}>
+                        <CellView value={row.values[plan.id]} verified={row.verified} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
         </div>
-        <div className="mt-16 flex justify-center">
-          <fieldset aria-label="Payment frequency">
-            <RadioGroup
-              value={frequency}
-              onChange={setFrequency}
-              className="relative grid grid-cols-2 gap-x-2 rounded-full p-1 text-center text-sm/6
-                         font-semibold ring-1 ring-inset ring-gray-200 bg-gray-50 dark:bg-zinc-900"
-            >
-              <div
-                className="absolute inset-1 rounded-full bg-violet-600 transition-transform duration-300 ease-in-out"
-                style={{
-                  width: "calc(50% - 4px)",
-                  transform:
-                    frequency === "monthly"
-                      ? "translateX(0)"
-                      : "translateX(100%)",
-                }}
-              />
-              {frequencies.map((option) => (
-                <Radio
-                  key={option.value}
-                  value={option.value}
-                  className="relative z-10 cursor-pointer rounded-full px-3 py-2
-                             transition-colors duration-300
-                             text-gray-600 dark:text-white
-                             data-[checked]:text-white"
-                >
-                  {option.label}
-                </Radio>
-              ))}
-            </RadioGroup>
-          </fieldset>
+
+        {/* Narrow: one plan at a time. */}
+        <div className="tp-compare-narrow">
+          <RadioGroup value={focusPlan} onChange={setFocusPlan} className="tp-picker" aria-label="Plan to compare">
+            {PLANS.map((plan) => (
+              <Radio key={plan.id} value={plan.id} className="tp-picker-option">
+                {plan.name}
+              </Radio>
+            ))}
+          </RadioGroup>
+          {COMPARE.map((group) => (
+            <div key={group.group} className="tp-list">
+              <h3 className="tp-list-group">{group.group}</h3>
+              <ul>
+                {group.rows.map((row) => (
+                  <li key={row.label}>
+                    <span className="tp-list-label">
+                      {row.label}
+                      {row.hint && <span className="tp-hint">{row.hint}</span>}
+                    </span>
+                    <CellView value={row.values[focusPlan]} verified={row.verified} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
-      </div>
+      </section>
+
+      <section className="tp-faq" aria-labelledby={`${compareId}-faq`}>
+        <h2 className="tp-section-title" id={`${compareId}-faq`}>
+          Questions
+        </h2>
+        {FAQ.map((item) => (
+          <details key={item.q}>
+            <summary>
+              {item.q}
+              <ChevronDown aria-hidden="true" className="tp-faq-chevron" />
+            </summary>
+            <p>{item.a}</p>
+          </details>
+        ))}
+      </section>
     </div>
+  );
+}
+
+function columnClass(plan: Plan, currentId: string, signedIn: boolean) {
+  if (signedIn && plan.id === currentId) return "tp-col tp-col--current";
+  return plan.popular ? "tp-col tp-col--popular" : "tp-col";
+}
+
+function CellView({ value, verified }: { value: Cell; verified?: boolean }) {
+  if (value === true) {
+    return verified ? (
+      <span className="tp-verified" role="img" aria-label="Included">
+        <CheckBadgeIcon aria-hidden="true" />
+      </span>
+    ) : (
+      <span className="tp-yes" role="img" aria-label="Included">
+        <Check aria-hidden="true" />
+      </span>
+    );
+  }
+  if (value === false) {
+    return (
+      <span className="tp-no" role="img" aria-label="Not included">
+        <Minus aria-hidden="true" />
+      </span>
+    );
+  }
+  return <span className="tp-cell">{value}</span>;
+}
+
+function PlanCard({
+  plan,
+  frequency,
+  state,
+  signedIn,
+  loading,
+  busy,
+  onChoose,
+  onSeeAll,
+}: {
+  plan: Plan;
+  frequency: Frequency;
+  state: TierState;
+  signedIn: boolean;
+  loading: boolean;
+  busy: boolean;
+  onChoose: () => void;
+  onSeeAll: () => void;
+}) {
+  const yearly = frequency === "annually" && plan.monthly > 0;
+  const price = yearly ? money(plan.yearly / 12) : money(plan.monthly);
+  const billing =
+    plan.monthly === 0 ? (
+      "No charge"
+    ) : yearly ? (
+      <>
+        {money(plan.yearly)} billed yearly · <strong>save {money(plan.monthly * 12 - plan.yearly)}</strong>
+      </>
+    ) : (
+      "Billed monthly"
+    );
+  const classes = ["tp-card", plan.popular && state !== "current" ? "tp-card--popular" : "", state === "current" ? "tp-card--current" : ""]
+    .filter(Boolean)
+    .join(" ");
+
+  let action;
+  if (state === "current") {
+    action = (
+      <button type="button" className="tp-cta tp-cta--current" disabled>
+        <Check aria-hidden="true" /> You're on this plan
+      </button>
+    );
+  } else if (state === "free" && !signedIn) {
+    action = (
+      <Link to={REGISTER_ROUTE} className="tp-cta tp-cta--ghost">
+        Start free
+      </Link>
+    );
+  } else if (state === "free") {
+    action = (
+      <Link to={BILLING_ROUTE} className="tp-cta tp-cta--ghost">
+        Change in Plan & billing
+      </Link>
+    );
+  } else {
+    const label = !signedIn ? `Choose ${plan.name}` : state === "upgrade" ? `Upgrade to ${plan.name}` : `Switch to ${plan.name}`;
+    action = (
+      <button
+        type="button"
+        className={plan.popular ? "tp-cta tp-cta--sunset" : state === "upgrade" ? "tp-cta tp-cta--solid" : "tp-cta tp-cta--ghost"}
+        disabled={busy}
+        aria-busy={loading || undefined}
+        onClick={onChoose}
+      >
+        {loading ? "One moment…" : label}
+      </button>
+    );
+  }
+
+  return (
+    <article className={classes} aria-labelledby={`tp-plan-${plan.id}`}>
+      {state === "current" ? (
+        <span className="tp-badge tp-badge--current">Your plan</span>
+      ) : (
+        plan.popular && <span className="tp-badge tp-badge--popular">Most popular</span>
+      )}
+      <h3 className="tp-name" id={`tp-plan-${plan.id}`}>
+        {plan.name}
+      </h3>
+      <p className="tp-tagline">{plan.tagline}</p>
+      <p className="tp-price">
+        <span className="tp-amount">{price}</span>
+        <span className="tp-per">/month</span>
+      </p>
+      <p className="tp-billing">{billing}</p>
+      {action}
+      {state === "downgrade" && signedIn && (
+        <p className="tp-note">Switches now · unused time is credited to your next invoice</p>
+      )}
+      <ul className="tp-highlights">
+        {plan.highlights.map((item) => {
+          const Icon = ICONS[item.icon];
+          return (
+            <li key={item.icon} className="tp-highlight">
+              <span className="tp-highlight-icon" aria-hidden="true">
+                <Icon />
+              </span>
+              <span>
+                <b>{item.value}</b> {item.label}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" className="tp-see-all" onClick={onSeeAll}>
+        See everything in {plan.name} <ChevronDown aria-hidden="true" />
+      </button>
+    </article>
   );
 }

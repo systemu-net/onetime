@@ -1,4 +1,5 @@
 import { API_URL } from './config';
+import { planLimitFrom } from '../utils/planLimit';
 
 export const createQrCode = async (jwtToken, bodyObject) => {
   const requestOptions = {
@@ -17,7 +18,7 @@ export const createQrCode = async (jwtToken, bodyObject) => {
     }
 
     if (response.status === 429) {
-      return [null, 'API request limit reached. Do You want to upgrade the plan?'];
+      throw new Error(await planLimitFrom(response));
     }
 
     const errorData = await response.json();

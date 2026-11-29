@@ -2,6 +2,16 @@ export type User = {
     id: number;
     email: string;
     handle?: string;
+    /** The profile's display name. */
+    name?: string | null;
+    /** "fan": signed up on a creator's page; sees their own corner, not the link tools. */
+    onboarding?: "creator" | "fan";
+    /** Creator pages, phase 2: posts are switched on per creator first. */
+    posts_enabled?: boolean;
+    /** Phase 3: memberships, switched on the same way. */
+    members_enabled?: boolean;
+    /** Landing pages aren't sold any more; the menu shows them only to accounts that have one. */
+    has_landing_pages?: boolean;
     avatar_url: string | null;
     role: string;
     plan: {
@@ -79,6 +89,8 @@ export type Profile = {
     published: boolean;
     is_owner: boolean;
     private?: false;
+    // Whether visitors can see it (false only ever reaches the page's owner).
+    is_public?: boolean;
     created_at: string;
     updated_at: string;
     // owner-only
@@ -87,7 +99,33 @@ export type Profile = {
     following_count?: number;
     // present on the public read + (gated) owner read
     followers_count?: number | null;
+    // Phase 4: the owner's "Show how many people follow you" switch…
+    show_followers?: boolean;
+    // …and, for a signed-in visitor, whether they follow this page.
+    viewer?: { following: boolean };
+    // owner-only: the words that hold comments for review, whether common
+    // offensive words do too, and how many wait.
+    hidden_words?: string[];
+    hide_offensive_comments?: boolean;
+    held_comments_count?: number;
     links?: ProfileLinkRow[];
+    // thin.ly Support: null/absent unless the creator is taking support.
+    support?: import('./types/support').PublicSupport | null;
+    // Creator pages, phase 3: memberships, when switched on for this creator.
+    members_enabled?: boolean;
+    members_live?: boolean;
+    tiers?: import('./types/memberships').PublicTier[];
+    membership?: import('./types/memberships').ViewerMembership | null;
+    // Creator pages, phase 2: posts, when switched on for this creator.
+    posts_enabled?: boolean;
+    posts_count?: number;
+    grid?: import('./types/posts').GridPage;
+    highlights?: import('./types/posts').Highlight[];
+    // The wide photo across the top of the page, or null for the page's colour.
+    cover_photo?: import('./types/posts').PageCoverPhoto | null;
+    // owner-only: which photo is the cover, and whether visitors see it yet
+    cover_media_id?: number | null;
+    cover_photo_status?: import('./types/posts').CoverPhotoStatus | null;
 };
 
 // Placeholder payload returned by the public endpoint for a private profile.

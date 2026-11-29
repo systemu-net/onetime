@@ -14,4 +14,6 @@ export interface LinkStats {
   expired: number;
   draft: number;
   totalClicks: number;
+  /** Links that need a look (ending soon, near their limit, flagged, dead ends). */
+  attention: number;
 }

@@ -1,22 +1,31 @@
+// The sign-up and sign-in form (RegisterPage, LoginPage), drawn as the card
+// inside AuthLayout in the site's current look. Email and password, or Google.
+import { Eye, EyeOff } from "lucide-react";
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { useCookies } from "react-cookie";
 import { Link, useNavigate } from "react-router-dom";
 import { googleAuthApi, loginApi, registerApi } from "../apis/authentication";
+import { checkHandleAvailability } from "../apis/profile";
 import { useGoogleSignIn } from "../hooks/useGoogleSignIn";
+import { buttonClass, cx, inputClass } from "./copilot/classes";
 import {
   DASHBOARD_ROUTE,
+  FORGOT_PASSWORD_ROUTE,
   LOGIN_ROUTE,
   PRIVACY_ROUTE,
   REGISTER_ROUTE,
   TERMS_ROUTE,
   USER_POLICY_ROUTE,
 } from "../routes";
+import { signupSourceForRequest } from "../utils/signupSource";
 import { validateEmail, validatePassword } from "../utils/validations";
 
 // type PageType = 'LOGIN' | 'REGISTER'; // Define PageType as a string literal union type
 
 interface AuthenticationProps {
   pageType: PageType;
+  /** Register only: the @name claimed on the homepage (?handle=), sent with the new account. */
+  claimHandle?: string | null;
 }
 
 const initialErrorsState = {
@@ -47,9 +56,12 @@ export const REGISTER = "REGISTER";
 
 export type PageType = typeof LOGIN | typeof REGISTER;
 
-const Authentication = ({ pageType = LOGIN }: AuthenticationProps) => {
+const Authentication = ({ pageType = LOGIN, claimHandle = null }: AuthenticationProps) => {
   const [cookies, setCookie] = useCookies(["token"]);
   const navigate = useNavigate();
+  // The server keeps it if it's still free and otherwise gives the usual
+  // address; a claim never stops a sign-up.
+  const claim = pageType === REGISTER ? claimHandle : null;
 
   useEffect(() => {
     if (cookies.token) {
@@ -61,6 +73,8 @@ const Authentication = ({ pageType = LOGIN }: AuthenticationProps) => {
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // One request at a time: a second tap doesn't make a second account.
+  const [submitting, setSubmitting] = useState(false);
 
   // Six months expressed in seconds — used both as the JWT lifetime on the
   // server and as the cookie maxAge here so the two stay in sync.
@@ -104,24 +118,31 @@ const Authentication = ({ pageType = LOGIN }: AuthenticationProps) => {
     }
 
     // Make API call
-    if (pageType === LOGIN) {
-      const [response, error] = await loginApi({
-        user: {
-          email: email,
-          password: password,
-          remember_me: rememberMe,
-        },
-      });
-      handleResponse([response, error], rememberMe);
-    } else {
-      const [response, error] = await registerApi({
-        user: {
-          email: email,
-          password: password,
-          terms_accepted: true,
-        },
-      });
-      handleResponse([response, error]);
+    setSubmitting(true);
+    try {
+      if (pageType === LOGIN) {
+        const [response, error] = await loginApi({
+          user: {
+            email: email,
+            password: password,
+            remember_me: rememberMe,
+          },
+        });
+        await handleResponse([response, error], rememberMe);
+      } else {
+        const [response, error] = await registerApi({
+          user: {
+            email: email,
+            password: password,
+            terms_accepted: true,
+            ...(claim ? { handle: claim } : {}),
+          },
+          attribution: signupSourceForRequest(),
+        });
+        await handleResponse([response, error]);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -129,6 +150,8 @@ const Authentication = ({ pageType = LOGIN }: AuthenticationProps) => {
     const [response, error] = await googleAuthApi({
       id_token: idToken,
       terms_accepted: true,
+      attribution: signupSourceForRequest(),
+      ...(claim ? { handle: claim } : {}),
     });
     handleResponse([response, error]);
   };
@@ -158,275 +181,197 @@ const Authentication = ({ pageType = LOGIN }: AuthenticationProps) => {
     }
   };
 
+  const isLogin = pageType === LOGIN;
+  const label = "mb-1.5 block text-[13px] font-medium text-ink-2 dark:text-zinc-300";
+  const fieldError = "mt-1.5 text-[12.5px] text-coral-d dark:text-coral";
+  const textLink = "font-semibold text-violetBrand underline-offset-4 hover:underline dark:text-violetBrand-2";
+  const legalLink = "font-medium text-ink-2 underline underline-offset-2 hover:text-violetBrand dark:text-zinc-300";
+
   return (
-    <>
-      <div className="bg-white dark:bg-zinc-900 flex min-h-full flex-1">
-        <div className="flex flex-1 flex-col justify-center px-4 py-12 sm:px-6 xl:px-24">
-          <div className="mx-auto w-full max-w-sm lg:w-96">
-            <div>
-              <h2 className="mt-2 text-balance text-2xl/9 font-semibold tracking-tight text-primary dark:text-violet-400">
-                {pageType === LOGIN ? (
-                  <>Sign in to your account</>
-                ) : (
-                  <>Create an account</>
-                )}
-              </h2>
-            </div>
+    <div>
+      <h1 className="font-display text-[30px] font-bold leading-[1.08] tracking-[-0.03em]">
+        {isLogin ? "Sign in to thin.ly" : "Make your page"}
+      </h1>
+      <p className="mt-2 text-[14.5px] leading-relaxed text-ink-3 dark:text-zinc-400">
+        {isLogin ? "Good to see you again." : "Free to start. Your page is ready the moment you sign up."}
+      </p>
+      {claim && <ClaimingNote handle={claim} />}
 
-            <div className="mt-10">
-              <div>
-                <form onSubmit={handleSubmit} className="space-y-6">
-                  <div>
-                    <label
-                      htmlFor="email"
-                      className="block text-sm/6 font-medium text-gray-900 dark:text-zinc-100"
-                    >
-                      Email address
-                    </label>
-                    <div className="mt-2">
-                      <input
-                        id="email"
-                        name="email"
-                        type="email"
-                        required
-                        autoComplete="email"
-                        className="block w-full rounded-md bg-white dark:bg-zinc-900 px-3 py-1.5 text-base text-gray-900 dark:text-zinc-100 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:outline-2 focus:-outline-offset-2 focus:outline-violet-600 sm:text-sm/6"
-                        placeholder="Enter email address"
-                        value={email}
-                        onChange={handleEmailChange}
-                      />
-                      {errors.email && (
-                        <p className="text-sm text-medium text-red-500 mt-1">
-                          {errors.email}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="password"
-                      className="block text-sm/6 font-medium text-gray-900 dark:text-zinc-100"
-                    >
-                      Password
-                    </label>
-                    <div className="mt-2 relative">
-                      <input
-                        id="password"
-                        name="password"
-                        type={showPassword ? "text" : "password"}
-                        required
-                        autoComplete="current-password"
-                        className="block w-full rounded-md bg-white dark:bg-zinc-900 px-3 py-1.5 text-base text-gray-900 dark:text-zinc-100 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:outline-2 focus:-outline-offset-2 focus:outline-violet-600 sm:text-sm/6"
-                        placeholder="Enter password"
-                        value={password}
-                        onChange={handlePasswordChange}
-                      />
-                      <button
-                        onClick={() => setShowPassword(!showPassword)}
-                        type="button"
-                        className="absolute inset-y-0 end-0 flex items-center z-20 px-3 cursor-pointer text-gray-400 rounded-e-md focus:outline-hidden focus:outline-violet-600 focus:text-violet-600 dark:text-neutral-600 dark:focus:text-violet-500"
-                      >
-                        <svg
-                          className="shrink-0 size-3.5"
-                          width="24"
-                          height="24"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
-                          <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
-                          <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
-                          <line
-                            className={showPassword ? "hidden" : ""}
-                            x1="2"
-                            x2="22"
-                            y1="2"
-                            y2="22"
-                          ></line>
-                          <path
-                            className={showPassword ? "" : "hidden"}
-                            d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"
-                          ></path>
-                          <circle
-                            className={showPassword ? "" : "hidden"}
-                            cx="12"
-                            cy="12"
-                            r="3"
-                          ></circle>
-                        </svg>
-                      </button>
-                      {errors.password && (
-                        <p className="text-sm text-medium text-red-500 mt-1">
-                          {errors.password}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Remember me and Forgot password - Only for Login */}
-                  {pageType === LOGIN && (
-                    <div className="flex items-center justify-between">
-                      <div className="flex gap-3">
-                        <div className="flex h-6 shrink-0 items-center">
-                          <div className="group grid size-4 grid-cols-1">
-                            <input
-                              id="remember-me"
-                              name="remember-me"
-                              type="checkbox"
-                              checked={rememberMe}
-                              onChange={(e) => setRememberMe(e.target.checked)}
-                              className="col-start-1 row-start-1 appearance-none rounded border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 checked:border-violet-600 checked:bg-violet-600 indeterminate:border-violet-600 indeterminate:bg-violet-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:border-gray-300 disabled:bg-gray-100 disabled:checked:bg-gray-100 forced-colors:appearance-auto"
-                            />
-                            <svg
-                              fill="none"
-                              viewBox="0 0 14 14"
-                              className="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-[:disabled]:stroke-gray-950/25"
-                            >
-                              <path
-                                d="M3 8L6 11L11 3.5"
-                                strokeWidth={2}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                className="opacity-0 group-has-[:checked]:opacity-100"
-                              />
-                              <path
-                                d="M3 7H11"
-                                strokeWidth={2}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                className="opacity-0 group-has-[:indeterminate]:opacity-100"
-                              />
-                            </svg>
-                          </div>
-                        </div>
-                        <label
-                          htmlFor="remember-me"
-                          className="block text-sm/6 text-gray-900 dark:text-zinc-100"
-                        >
-                          Remember me
-                        </label>
-                      </div>
-
-                      {pageType === LOGIN && (
-                        <div className="text-sm/6">
-                          <a
-                            href="#"
-                            className="font-semibold text-violet-600 hover:text-violet-500"
-                          >
-                            Forgot password?
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div>
-                    <button
-                      type="submit"
-                      className="flex w-full justify-center rounded-md bg-accent text-primary px-3 py-1.5 hover:bg-primary hover:text-white mt-6 block px-3 py-2 text-center font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-                    >
-                      {pageType === "LOGIN" ? "Sign in" : "Create an account"}
-                    </button>
-                    {errors.api && (
-                      <p className="text-sm text-medium text-red-500 mt-1">
-                        {errors.api}
-                      </p>
-                    )}
-                  </div>
-                </form>
-              </div>
-
-              {/* OAuth sign-in options - Shown on both Login and Register */}
-              <div className="mt-10">
-                <div className="relative">
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0 flex items-center"
-                  >
-                    <div className="w-full border-t border-gray-200 dark:border-zinc-700" />
-                  </div>
-                  <div className="relative flex justify-center text-sm/6 font-medium">
-                    <span className="bg-white dark:bg-zinc-900 px-6 text-gray-900 dark:text-zinc-100">
-                      Or continue with
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-6">
-                  <div
-                    ref={googleButtonRef}
-                    className="flex justify-center overflow-hidden [&>div]:!w-full"
-                  />
-                </div>
-                <p className="mt-4 text-xs text-gray-500 dark:text-zinc-400 text-center leading-relaxed">
-                  By continuing, you agree to our{" "}
-                  <Link
-                    to={TERMS_ROUTE}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-violet-600 hover:text-violet-500 underline"
-                  >
-                    Terms of Service
-                  </Link>
-                  ,{" "}
-                  <Link
-                    to={PRIVACY_ROUTE}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-violet-600 hover:text-violet-500 underline"
-                  >
-                    Privacy Policy
-                  </Link>
-                  , and{" "}
-                  <Link
-                    to={USER_POLICY_ROUTE}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-violet-600 hover:text-violet-500 underline"
-                  >
-                    User Policy
-                  </Link>
-                  .
-                </p>
-                {googleError && (
-                  <p className="text-sm text-medium text-red-500 mt-2">
-                    {googleError}
-                  </p>
-                )}
-              </div>
-              <p className="mt-10 text-center text-sm text-gray-500 dark:text-gray-400">
-                {pageType === LOGIN ? (
-                  <>
-                    Don&apos;t have an account?{" "}
-                    <Link
-                      to={REGISTER_ROUTE}
-                      className="font-medium text-violet-600 hover:text-violet-500 hover:underline"
-                    >
-                      Sign up
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    Already have an account?{" "}
-                    <Link
-                      to={LOGIN_ROUTE}
-                      className="font-medium text-violet-600 hover:text-violet-500 hover:underline"
-                    >
-                      Sign in
-                    </Link>
-                  </>
-                )}
-              </p>
-            </div>
-          </div>
+      <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+        <div>
+          <label htmlFor="email" className={label}>
+            Email address
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            className={inputClass}
+            placeholder="you@example.com"
+            value={email}
+            onChange={handleEmailChange}
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? "email-error" : undefined}
+          />
+          {errors.email && (
+            <p id="email-error" className={fieldError}>
+              {errors.email}
+            </p>
+          )}
         </div>
+
+        <div>
+          <div className="flex items-baseline justify-between gap-3">
+            <label htmlFor="password" className={label}>
+              Password
+            </label>
+            {isLogin && (
+              <Link to={FORGOT_PASSWORD_ROUTE} className={cx(textLink, "text-[12.5px]")}>
+                Forgot password?
+              </Link>
+            )}
+          </div>
+          <div className="relative">
+            <input
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              required
+              autoComplete={isLogin ? "current-password" : "new-password"}
+              className={cx(inputClass, "pr-11")}
+              placeholder={isLogin ? "Your password" : "At least 6 characters"}
+              value={password}
+              onChange={handlePasswordChange}
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={errors.password ? "password-error" : undefined}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="absolute inset-y-0 right-0 flex items-center rounded-r-xl px-3.5 text-ink-4 transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-violetBrand dark:text-zinc-500 dark:hover:text-zinc-200"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+            </button>
+          </div>
+          {errors.password && (
+            <p id="password-error" className={fieldError}>
+              {errors.password}
+            </p>
+          )}
+        </div>
+
+        {isLogin && (
+          <label htmlFor="remember-me" className="flex w-fit cursor-pointer items-center gap-2.5 text-[13.5px] text-ink-2 dark:text-zinc-300">
+            <input
+              id="remember-me"
+              name="remember-me"
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="h-4 w-4 cursor-pointer rounded accent-violetBrand"
+            />
+            Remember me
+          </label>
+        )}
+
+        <button type="submit" disabled={submitting} className={buttonClass("primary", "lg", "!mt-6 w-full")}>
+          {submitting ? (isLogin ? "Signing in…" : "Making your page…") : isLogin ? "Sign in" : "Make my page"}
+        </button>
+        {errors.api && (
+          <p role="alert" className="text-[13px] text-coral-d dark:text-coral">
+            {errors.api}
+          </p>
+        )}
+      </form>
+
+      <div className="my-6 flex items-center gap-3 text-[11.5px] font-medium uppercase tracking-[0.1em] text-ink-4 dark:text-zinc-500">
+        <span className="h-px flex-1 bg-dashline dark:bg-zinc-800" aria-hidden="true" />
+        or
+        <span className="h-px flex-1 bg-dashline dark:bg-zinc-800" aria-hidden="true" />
       </div>
-    </>
+
+      {/* Google draws its own button here. */}
+      <div ref={googleButtonRef} className="flex justify-center overflow-hidden [&>div]:!w-full" />
+      {googleError && (
+        <p role="alert" className="mt-2 text-[13px] text-coral-d dark:text-coral">
+          {googleError}
+        </p>
+      )}
+
+      <p className="mt-5 text-center text-[12px] leading-relaxed text-ink-3 dark:text-zinc-400">
+        By continuing, you agree to our{" "}
+        <Link to={TERMS_ROUTE} target="_blank" rel="noopener noreferrer" className={legalLink}>
+          Terms of Service
+        </Link>
+        ,{" "}
+        <Link to={PRIVACY_ROUTE} target="_blank" rel="noopener noreferrer" className={legalLink}>
+          Privacy Policy
+        </Link>{" "}
+        and{" "}
+        <Link to={USER_POLICY_ROUTE} target="_blank" rel="noopener noreferrer" className={legalLink}>
+          User Policy
+        </Link>
+        .
+      </p>
+
+      <p className="mt-6 border-t border-dashline pt-5 text-center text-[14px] text-ink-3 dark:border-zinc-800 dark:text-zinc-400">
+        {isLogin ? (
+          <>
+            New to thin.ly?{" "}
+            <Link to={REGISTER_ROUTE} className={textLink}>
+              Make your page
+            </Link>
+          </>
+        ) : (
+          <>
+            Already have an account?{" "}
+            <Link to={LOGIN_ROUTE} className={textLink}>
+              Sign in
+            </Link>
+          </>
+        )}
+      </p>
+    </div>
+  );
+};
+
+/**
+ * "Claiming thin.ly/@mira" above the sign-up form. Asked once more here, for
+ * a link that waited or was shared: if the name has gone, say so plainly.
+ * Signing up still works, with another address they can change later.
+ */
+const ClaimingNote = ({ handle }: { handle: string }) => {
+  const [gone, setGone] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    setGone(false);
+    checkHandleAvailability(handle)
+      .then((result) => current && setGone(!result.available))
+      .catch(() => {
+        // Couldn't ask: the claim stands, and sign-up checks it again anyway.
+      });
+    return () => {
+      current = false;
+    };
+  }, [handle]);
+
+  if (gone) {
+    return (
+      <p className="mt-3 rounded-xl bg-sun-2/70 px-3.5 py-2.5 text-[13px] leading-relaxed text-ink-2 dark:bg-sun-d/20 dark:text-zinc-200">
+        <span className="font-mono">thin.ly/@{handle}</span> isn&apos;t available, so your page will get
+        another address. You can change it on your page.
+      </p>
+    );
+  }
+  return (
+    <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-lilac-2 px-3 py-1 text-[13px] font-medium text-lilac-d dark:bg-violetBrand/20 dark:text-lilac">
+      Claiming <span className="font-mono">thin.ly/@{handle}</span>
+    </p>
   );
 };
 

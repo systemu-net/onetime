@@ -1,55 +1,54 @@
-import Boost from '@/components/Boost';
 import Footer from '@/components/Footer';
-import Header from '@/components/Header';
+import LandingNav from '@/components/landing/LandingNav';
 import LegalNav from '@/components/legalNav';
 
 
 const UserPolicyPage = () => {
   return (
     <>
-      <Header />
-      <div className="bg-white dark:bg-gray-900 min-h-screen">
+      <LandingNav />
+      <div className="tly-ui min-h-screen bg-canvas pb-16 font-sans text-ink dark:bg-zinc-950 dark:text-zinc-100">
         <LegalNav />
 
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mx-auto max-w-[860px] px-5 pt-10">
           <div className="mb-8">
-            <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">
+            <h1 className="mb-3 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.04em] sm:text-[50px]">
               User Policy
             </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
+            <p className="font-mono text-[11.5px] uppercase tracking-[0.08em] text-ink-3 dark:text-zinc-400">
               Last Updated: November 29, 2024
             </p>
           </div>
 
-          <div className="prose prose-gray dark:prose-invert max-w-none">
+          <div className="rounded-[28px] bg-canvas-2 p-6 shadow-bento-sm sm:p-10 dark:bg-zinc-900">
             <section id="introduction" className="mb-8">
-              <p className="text-gray-700 dark:text-gray-300 mb-4">
+              <p className="mb-4 text-[15.5px] leading-relaxed text-ink-2 dark:text-zinc-300">
                 This User Policy governs your use of thin.ly's services and applies to all users. By using our Service, you agree to comply with this Policy.
               </p>
             </section>
 
             <section id="prohibited-content" className="mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">1. Prohibited Content</h2>
-              <p className="text-gray-700 dark:text-gray-300 mb-4">You may not use our Service to shorten, share, or promote URLs that contain:</p>
+              <h2 className="mb-3 font-display text-[23px] font-bold leading-snug tracking-[-0.02em] sm:text-[26px]">1. Prohibited Content</h2>
+              <p className="mb-4 text-[15.5px] leading-relaxed text-ink-2 dark:text-zinc-300">You may not use our Service to shorten, share, or promote URLs that contain:</p>
 
-              <ul className="list-disc list-inside space-y-2 text-gray-700 dark:text-gray-300 ml-4 mb-4">
-                <li><strong className="text-gray-900 dark:text-white">Illegal Content:</strong> Content that violates any applicable laws or regulations</li>
-                <li><strong className="text-gray-900 dark:text-white">Malware:</strong> Viruses, trojans, worms, or other malicious code</li>
-                <li><strong className="text-gray-900 dark:text-white">Phishing:</strong> Attempts to steal personal information or credentials</li>
-                <li><strong className="text-gray-900 dark:text-white">Spam:</strong> Unsolicited bulk messages or commercial content</li>
-                <li><strong className="text-gray-900 dark:text-white">Hate Speech:</strong> Content promoting violence or hatred based on race, religion, ethnicity, gender, sexual orientation, or disability</li>
-                <li><strong className="text-gray-900 dark:text-white">Adult Content:</strong> Pornographic or sexually explicit material (unless properly age-gated)</li>
-                <li><strong className="text-gray-900 dark:text-white">Violence:</strong> Content depicting extreme violence or promoting harm</li>
-                <li><strong className="text-gray-900 dark:text-white">Fraud:</strong> Scams, pyramid schemes, or deceptive practices</li>
-                <li><strong className="text-gray-900 dark:text-white">Intellectual Property Violations:</strong> Pirated content or trademark infringement</li>
+              <ul className="mb-4 list-disc space-y-2 pl-5 text-[15.5px] leading-relaxed text-ink-2 marker:text-violetBrand dark:text-zinc-300 [&>li]:list-disc">
+                <li><strong className="font-semibold text-ink dark:text-zinc-100">Illegal Content:</strong> Content that violates any applicable laws or regulations</li>
+                <li><strong className="font-semibold text-ink dark:text-zinc-100">Malware:</strong> Viruses, trojans, worms, or other malicious code</li>
+                <li><strong className="font-semibold text-ink dark:text-zinc-100">Phishing:</strong> Attempts to steal personal information or credentials</li>
+                <li><strong className="font-semibold text-ink dark:text-zinc-100">Spam:</strong> Unsolicited bulk messages or commercial content</li>
+                <li><strong className="font-semibold text-ink dark:text-zinc-100">Hate Speech:</strong> Content promoting violence or hatred based on race, religion, ethnicity, gender, sexual orientation, or disability</li>
+                <li><strong className="font-semibold text-ink dark:text-zinc-100">Adult Content:</strong> Pornographic or sexually explicit material (unless properly age-gated)</li>
+                <li><strong className="font-semibold text-ink dark:text-zinc-100">Violence:</strong> Content depicting extreme violence or promoting harm</li>
+                <li><strong className="font-semibold text-ink dark:text-zinc-100">Fraud:</strong> Scams, pyramid schemes, or deceptive practices</li>
+                <li><strong className="font-semibold text-ink dark:text-zinc-100">Intellectual Property Violations:</strong> Pirated content or trademark infringement</li>
               </ul>
             </section>
 
             <section id="prohibited-activities" className="mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">2. Prohibited Activities</h2>
-              <p className="text-gray-700 dark:text-gray-300 mb-4">You may not:</p>
+              <h2 className="mb-3 font-display text-[23px] font-bold leading-snug tracking-[-0.02em] sm:text-[26px]">2. Prohibited Activities</h2>
+              <p className="mb-4 text-[15.5px] leading-relaxed text-ink-2 dark:text-zinc-300">You may not:</p>
 
-              <ul className="list-disc list-inside space-y-2 text-gray-700 dark:text-gray-300 ml-4 mb-4">
+              <ul className="mb-4 list-disc space-y-2 pl-5 text-[15.5px] leading-relaxed text-ink-2 marker:text-violetBrand dark:text-zinc-300 [&>li]:list-disc">
                 <li>Attempt to gain unauthorized access to our systems</li>
                 <li>Interfere with or disrupt the Service</li>
                 <li>Use automated means to create links excessively</li>
@@ -61,11 +60,11 @@ const UserPolicyPage = () => {
             </section>
 
             <section id="enforcement" className="mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">3. Enforcement</h2>
-              <p className="text-gray-700 dark:text-gray-300 mb-4">
+              <h2 className="mb-3 font-display text-[23px] font-bold leading-snug tracking-[-0.02em] sm:text-[26px]">3. Enforcement</h2>
+              <p className="mb-4 text-[15.5px] leading-relaxed text-ink-2 dark:text-zinc-300">
                 Violations of this Policy may result in:
               </p>
-              <ul className="list-disc list-inside space-y-1 text-gray-700 dark:text-gray-300 ml-4 mb-4">
+              <ul className="mb-4 list-disc space-y-1.5 pl-5 text-[15.5px] leading-relaxed text-ink-2 marker:text-violetBrand dark:text-zinc-300 [&>li]:list-disc">
                 <li>Removal of offending content</li>
                 <li>Temporary or permanent account suspension</li>
                 <li>Legal action if required by law</li>
@@ -74,34 +73,33 @@ const UserPolicyPage = () => {
             </section>
 
             <section id="reporting" className="mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">4. Reporting Violations</h2>
-              <p className="text-gray-700 dark:text-gray-300">
+              <h2 className="mb-3 font-display text-[23px] font-bold leading-snug tracking-[-0.02em] sm:text-[26px]">4. Reporting Violations</h2>
+              <p className="text-[15.5px] leading-relaxed text-ink-2 dark:text-zinc-300">
                 If you encounter content that violates this Policy, please report it to{' '}
-                <a href="mailto:abuse@thin.ly" className="text-violet-600 hover:text-violet-700 dark:text-violet-400 dark:hover:text-violet-300">
+                <a href="mailto:abuse@thin.ly" className="font-medium text-violetBrand underline underline-offset-2 hover:text-violetBrand-2 dark:text-violetBrand-2">
                   abuse@thin.ly
                 </a>
               </p>
             </section>
 
             <section id="updates" className="mb-8">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">5. Policy Updates</h2>
-              <p className="text-gray-700 dark:text-gray-300">
+              <h2 className="mb-3 font-display text-[23px] font-bold leading-snug tracking-[-0.02em] sm:text-[26px]">5. Policy Updates</h2>
+              <p className="text-[15.5px] leading-relaxed text-ink-2 dark:text-zinc-300">
                 We may update this Policy from time to time. Continued use of the Service after changes constitutes acceptance of the updated Policy.
               </p>
             </section>
           </div>
 
-          <div className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-700">
-            <p className="text-gray-600 dark:text-gray-400">
+          <div className="mt-10 border-t border-dashline pt-6 dark:border-zinc-800">
+            <p className="text-[14px] leading-relaxed text-ink-3 dark:text-zinc-400">
               Questions about this Policy?{' '}
-              <a href="mailto:legal@thin.ly" className="text-violet-600 hover:text-violet-700 dark:text-violet-400 dark:hover:text-violet-300">
+              <a href="mailto:legal@thin.ly" className="font-medium text-violetBrand underline underline-offset-2 hover:text-violetBrand-2 dark:text-violetBrand-2">
                 Contact us
               </a>
             </p>
           </div>
         </div>
       </div>
-      <Boost />
       <Footer />
     </>
   );

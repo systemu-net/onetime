@@ -5,7 +5,8 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 /**
  * Ask the backend for a presigned S3 PUT url for a given content type.
- * Returns { key, upload_url, public_url, content_type }.
+ * Returns { key, upload_url, public_url, content_type }. In development both
+ * urls are relative: the backend keeps the image on its own machine.
  */
 export const presignUpload = async (jwtToken, contentType) => {
   const response = await fetch(`${API_URL}/api/v1/uploads/presign`, {

@@ -15,7 +15,7 @@ export function AuditLogPanel({
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <p className="text-xs text-neutral-400">
-          Immutable governance log. All times in UTC.
+          Every change to this link, oldest at the bottom. Times are in UTC.
         </p>
         <button
           onClick={onExport}
@@ -29,12 +29,12 @@ export function AuditLogPanel({
         <div className="p-4">
           {loading ? (
             <p className="text-xs text-neutral-400 py-4 text-center">
-              Loading audit log…
+              Loading history…
             </p>
           ) : events.length === 0 ? (
             <div className="py-8 text-center text-neutral-400">
               <div className="text-4xl mb-3 opacity-40">☰</div>
-              <p className="text-sm">No governance events yet.</p>
+              <p className="text-sm">No changes yet.</p>
             </div>
           ) : (
             <div className="flex flex-col divide-y divide-neutral-100 dark:divide-white/[0.04]">

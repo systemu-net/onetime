@@ -1,0 +1,396 @@
+/* The campaign pages in the retro brand (CampaignsHubPage, CampaignCommandPage):
+   a night-sky hero with stars, a sunset glow and a neon horizon, the same as
+   the plans page; white cards with soft depth and a coloured top edge per
+   measure; sunset for progress and for the next step. The pages keep the
+   shared building blocks (Surface, Pill, Meter, BtnLink) and add cx- classes,
+   all scoped under .cx so the planner and every other page keep their look.
+   Rules are written .cx .cx-thing so they outrank the Tailwind utilities on
+   those building blocks. A global rule makes spans inline-blocks: spans set
+   their display here when it matters. */
+.cx {
+  --cx-ink: #15151b;
+  --cx-ink-2: #3a3a48;
+  --cx-ink-3: #6a6a78;
+  --cx-line: #e8e5ef;
+  --cx-card: #ffffff;
+  --cx-soft: #f6f4fb;
+  --cx-good: #10b981;
+  --cx-sun: #ff6a3d;
+  --cx-violet: #7c3aed;
+  --cx-sunset: linear-gradient(120deg, #ff2e88 0%, #ff6a3d 55%, #ffc63b 100%);
+  --cx-night: linear-gradient(180deg, #0c0420 0%, #210940 55%, #4a1458 100%);
+  --cx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  container: cx / inline-size;
+}
+.dark .cx {
+  --cx-ink: #f4f3f8;
+  --cx-ink-2: #d6d4df;
+  --cx-ink-3: #a19fae;
+  --cx-line: #2b2935;
+  --cx-card: #16151c;
+  --cx-soft: #1d1b25;
+  --cx-violet: #a78bfa;
+}
+
+/* ── The night-sky hero ─────────────────────────────────────────────────── */
+.cx .cx-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip; /* not hidden: a hidden box can be scrolled sideways */
+  border-radius: 26px;
+  color: #fff;
+  background: var(--cx-night);
+  box-shadow: 0 30px 60px -36px rgba(40, 10, 70, 0.7);
+}
+.cx .cx-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 40% 0;
+  z-index: -1;
+  background-image:
+    radial-gradient(circle at 7% 20%, #fff 0 1.1px, transparent 1.8px),
+    radial-gradient(circle at 18% 64%, #fff 0 0.8px, transparent 1.5px),
+    radial-gradient(circle at 29% 26%, #fff 0 1.2px, transparent 1.9px),
+    radial-gradient(circle at 41% 10%, #fff 0 0.9px, transparent 1.6px),
+    radial-gradient(circle at 52% 52%, #fff 0 0.7px, transparent 1.4px),
+    radial-gradient(circle at 63% 18%, #fff 0 1.2px, transparent 1.9px),
+    radial-gradient(circle at 72% 70%, #fff 0 0.8px, transparent 1.5px),
+    radial-gradient(circle at 81% 12%, #fff 0 1px, transparent 1.7px),
+    radial-gradient(circle at 90% 44%, #fff 0 1.3px, transparent 2px),
+    radial-gradient(circle at 96% 24%, #fff 0 0.9px, transparent 1.6px);
+  opacity: 0.7;
+}
+.cx .cx-hero::after {
+  /* the neon floor along the bottom edge */
+  content: "";
+  position: absolute;
+  left: -30%;
+  right: -30%;
+  bottom: -2px;
+  height: 110px;
+  z-index: -1;
+  background-image:
+    linear-gradient(90deg, rgba(255, 46, 136, 0.45) 1.5px, transparent 1.5px),
+    linear-gradient(180deg, rgba(255, 46, 136, 0.45) 1.5px, transparent 1.5px);
+  background-size: 52px 24px;
+  background-position: center bottom;
+  transform: perspective(200px) rotateX(58deg);
+  transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(transparent, #000 80%);
+  mask-image: linear-gradient(transparent, #000 80%);
+}
+.cx .cx-hero-glow {
+  position: absolute;
+  right: -120px;
+  bottom: -160px;
+  z-index: -1;
+  width: 520px;
+  height: 340px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 79, 139, 0.45), rgba(255, 106, 61, 0.14) 55%, transparent);
+}
+.cx .cx-eyebrow {
+  display: block;
+  font-family: ui-monospace, "Geist Mono", SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.cx .cx-hero .cx-eyebrow { color: #ffb3d1; }
+.cx .cx-sunset-text {
+  display: inline;
+  background: var(--cx-sunset);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+.cx .cx-card {
+  background: var(--cx-card);
+  color: var(--cx-ink);
+  border: 1px solid var(--cx-line);
+  border-radius: 22px;
+  box-shadow: 0 1px 2px rgba(15, 15, 23, 0.04), 0 22px 44px -32px rgba(40, 10, 70, 0.35);
+}
+.cx .cx-card--good { box-shadow: inset 0 3px 0 var(--cx-good), 0 1px 2px rgba(15, 15, 23, 0.04), 0 22px 44px -32px rgba(40, 10, 70, 0.35); }
+.cx .cx-card--sun { box-shadow: inset 0 3px 0 var(--cx-sun), 0 1px 2px rgba(15, 15, 23, 0.04), 0 22px 44px -32px rgba(40, 10, 70, 0.35); }
+.cx .cx-card--violet { box-shadow: inset 0 3px 0 var(--cx-violet), 0 1px 2px rgba(15, 15, 23, 0.04), 0 22px 44px -32px rgba(40, 10, 70, 0.35); }
+.cx .cx-card--soft { background: var(--cx-soft); box-shadow: none; }
+.cx a.cx-card { display: flex; text-decoration: none; transition: transform 0.3s var(--cx-ease), box-shadow 0.3s var(--cx-ease); }
+.cx a.cx-card:hover { transform: translateY(-3px); box-shadow: 0 1px 2px rgba(15, 15, 23, 0.05), 0 30px 54px -30px rgba(40, 10, 70, 0.5); }
+.cx a.cx-card:focus-visible { outline: 2px solid var(--cx-violet); outline-offset: 3px; }
+
+/* Brand-toned meters run on the sunset. */
+.cx [role="progressbar"] > .from-violetBrand { background: var(--cx-sunset); }
+
+/* The one button that moves the campaign forward. */
+.cx .cx-cta {
+  color: #fff;
+  border: 0;
+  background: var(--cx-sunset);
+  box-shadow: 0 12px 24px -12px rgba(255, 46, 136, 0.75);
+}
+.cx .cx-cta:hover { filter: brightness(1.05); }
+.dark .cx .cx-cta { color: #fff; } /* outranks a dark-mode text colour on the button */
+
+/* ── The campaign's own page (CampaignCommandPage) ─────────────────────── */
+/* The budget hero's three small figures, as glass tiles over the neon floor. */
+.cx .cx-hero-stats > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(4px);
+}
+.cx .cx-hero-stats dd { font-size: clamp(14px, 2.6cqi, 17px); overflow-wrap: anywhere; }
+.cx .cx-tag--warn { color: #b45309; background: #fffbeb; }
+.dark .cx .cx-tag--warn { color: #fbbf24; background: rgba(245, 158, 11, 0.14); }
+/* The header's tags sit on the page, not a card: they get a chip of their own. */
+.cx .cx-page-tags .cx-tag { background: var(--cx-card); box-shadow: inset 0 0 0 1px var(--cx-line); }
+.cx .cx-page-tags .cx-tag--warn { background: #fffbeb; box-shadow: inset 0 0 0 1px #fde68a; }
+.dark .cx .cx-page-tags .cx-tag--warn { background: rgba(245, 158, 11, 0.14); box-shadow: none; }
+.cx .cx-page-tags .cx-phase { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); }
+
+/* ── The plan as a vertical timeline ───────────────────────────────────── */
+.cx .cx-timeline { position: relative; list-style: none; margin: 0; padding: 0 0 0 22px; }
+.cx .cx-timeline::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(#ff2e88, #ff6a3d 55%, #ffc63b);
+  opacity: 0.55;
+}
+.cx .cx-timeline > li { position: relative; }
+.cx .cx-timeline > li::before {
+  content: "";
+  position: absolute;
+  left: -21px;
+  top: 5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--cx-card);
+  border: 2.5px solid #ff6a3d;
+}
+.cx .cx-timeline > li[data-done]::before { background: #ff6a3d; }
+
+/* ── The campaigns list (CampaignsHubPage) ─────────────────────────────── */
+.cx .cx-overview { padding: 30px 30px 26px; }
+.cx .cx-overview-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px; }
+.cx .cx-overview-title {
+  margin: 8px 0 0;
+  font-family: "Bricolage Grotesque", "Syne", system-ui, sans-serif;
+  font-size: clamp(32px, 4.6cqi, 46px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.cx .cx-overview-sub { margin: 10px 0 0; font-size: 14.5px; color: rgba(255, 255, 255, 0.72); }
+.cx .cx-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 24px 0 0;
+}
+.cx .cx-totals > div {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(4px);
+}
+.cx .cx-totals dt { font-size: 12px; color: rgba(255, 255, 255, 0.66); }
+.cx .cx-totals dd {
+  margin: 4px 0 0;
+  font-family: "Bricolage Grotesque", "Syne", system-ui, sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.cx .cx-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0 0; }
+.cx .cx-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--cx-line);
+  background: var(--cx-card);
+  color: var(--cx-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cx .cx-filter button span { display: inline; color: var(--cx-ink-3); font-weight: 500; }
+.cx .cx-filter button[aria-pressed="true"] { color: #fff; background: #15151b; border-color: #15151b; }
+.cx .cx-filter button[aria-pressed="true"] span { color: rgba(255, 255, 255, 0.7); }
+.dark .cx .cx-filter button[aria-pressed="true"] { color: #15151b; background: #f4f3f8; border-color: #f4f3f8; }
+
+.cx .cx-campaigns {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin: 22px 0 0;
+  padding: 0;
+}
+@container cx (min-width: 640px) { .cx .cx-campaigns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container cx (min-width: 1100px) { .cx .cx-campaigns { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cx .cx-campaign { flex-direction: column; height: 100%; padding: 20px 20px 16px; color: var(--cx-ink); }
+.cx .cx-campaign-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.cx .cx-phase, .cx .cx-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.cx .cx-tag { color: var(--cx-ink-2); background: var(--cx-soft); }
+.cx .cx-phase::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.cx .cx-phase--running { color: #047857; background: #ecfdf5; }
+.cx .cx-phase--ready { color: #c2185b; background: #fff0f6; }
+.cx .cx-phase--paused { color: #b45309; background: #fffbeb; }
+.cx .cx-phase--ended { color: var(--cx-ink-3); background: var(--cx-soft); }
+.dark .cx .cx-phase--running { color: #6ee7b7; background: rgba(16, 185, 129, 0.14); }
+.dark .cx .cx-phase--ready { color: #ff8fb8; background: rgba(255, 46, 136, 0.14); }
+.dark .cx .cx-phase--paused { color: #fbbf24; background: rgba(245, 158, 11, 0.14); }
+.cx .cx-campaign-name {
+  margin: 12px 0 0;
+  font-family: "Bricolage Grotesque", "Syne", system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cx .cx-campaign-for { margin: 4px 0 0; font-size: 13px; color: var(--cx-ink-3); }
+.cx .cx-money { margin-top: 18px; }
+.cx .cx-money-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 13px; color: var(--cx-ink-3); }
+.cx .cx-money-line b {
+  font-family: "Bricolage Grotesque", "Syne", system-ui, sans-serif;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--cx-ink);
+}
+.cx .cx-est { display: inline; font-size: 11px; font-weight: 700; color: #b45309; }
+.cx .cx-when { display: inline; font-size: 12px; white-space: nowrap; }
+.cx .cx-money-hint { margin: 7px 0 0; font-size: 12px; color: var(--cx-ink-3); }
+.cx .cx-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px dashed var(--cx-line);
+}
+.cx .cx-results dt { font-size: 11.5px; color: var(--cx-ink-3); }
+.cx .cx-results dd {
+  margin: 3px 0 0;
+  font-family: "Bricolage Grotesque", "Syne", system-ui, sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.cx .cx-of { display: inline; font-family: inherit; font-size: 12px; font-weight: 500; color: var(--cx-ink-3); letter-spacing: 0; }
+.cx .cx-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 11px 13px;
+  border-radius: 13px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.cx .cx-next-text { display: inline; }
+.cx .cx-next-arrow { flex: none; width: 16px; height: 16px; transition: transform 0.2s var(--cx-ease); }
+.cx a.cx-campaign:hover .cx-next-arrow { transform: translateX(3px); }
+.cx .cx-next--go { color: #fff; background: var(--cx-sunset); }
+.cx .cx-next--watch { color: #6d28d9; background: #f3efff; }
+.cx .cx-next--done { color: #047857; background: #ecfdf5; }
+.cx .cx-next--rest { color: var(--cx-ink-2); background: var(--cx-soft); }
+.dark .cx .cx-next--watch { color: #c4b5fd; background: rgba(124, 58, 237, 0.16); }
+.dark .cx .cx-next--done { color: #6ee7b7; background: rgba(16, 185, 129, 0.14); }
+.cx .cx-campaign .cx-next { margin-top: auto; }
+.cx .cx-campaign .cx-results + .cx-next { margin-top: 16px; }
+
+.cx .cx-groups { margin-top: 44px; }
+.cx .cx-groups-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.cx .cx-section-title {
+  margin: 0;
+  font-family: "Bricolage Grotesque", "Syne", system-ui, sans-serif;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.cx .cx-section-hint { margin: 3px 0 0; font-size: 13px; color: var(--cx-ink-3); }
+.cx .cx-text-link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 650; color: var(--cx-violet); text-decoration: none; }
+.cx .cx-text-link:hover { text-decoration: underline; }
+.cx .cx-group-list {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.cx .cx-group { align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; }
+.cx .cx-group-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 11px; }
+.cx .cx-group-text { display: block; min-width: 0; }
+.cx .cx-group-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 650; color: var(--cx-ink); }
+.cx .cx-group-meta { display: block; font-size: 12px; color: var(--cx-ink-3); }
+.cx .cx-group--more { justify-content: center; font-size: 13px; font-weight: 650; color: var(--cx-ink-2); }
+
+/* No campaign yet */
+.cx .cx-first { display: grid; gap: 16px; }
+@container cx (min-width: 1000px) { .cx .cx-first { grid-template-columns: 7fr 5fr; align-items: stretch; } }
+.cx .cx-first-hero { padding: 36px 32px 88px; }
+.cx .cx-first-title {
+  margin: 12px 0 0;
+  max-width: 18ch;
+  font-family: "Bricolage Grotesque", "Syne", system-ui, sans-serif;
+  font-size: clamp(30px, 4.4cqi, 44px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.cx .cx-first-sub { margin: 14px 0 0; max-width: 52ch; font-size: 15px; line-height: 1.55; color: rgba(255, 255, 255, 0.74); }
+.cx .cx-first-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 24px; }
+.cx .cx-first-note { display: inline; font-size: 13px; color: rgba(255, 255, 255, 0.6); }
+.cx .cx-first-steps { padding: 26px 24px; }
+.cx .cx-first-steps .cx-timeline > li + li { margin-top: 22px; }
+.cx .cx-step-number { color: var(--cx-ink-3); font-size: 10.5px; }
+.cx .cx-step-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-family: "Bricolage Grotesque", "Syne", system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+.cx .cx-step-body { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--cx-ink-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cx a.cx-card { transition: none; }
+  .cx a.cx-card:hover { transform: none; }
+}

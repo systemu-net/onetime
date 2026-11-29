@@ -3,9 +3,14 @@ import type {
   CreateGovernedLinkPayload,
   CreateRoutingRulePayload,
   GovernanceLink,
+  LinkAttention,
+  LinkCampaignInfo,
+  LinkResults,
+  LinksSummary,
   LinkState,
   RoutingRule,
   RuleType,
+  WeekChange,
 } from "../types/governance";
 import type { LinkStats, PaginationMeta } from "../types/pagination";
 import { API_URL, SHORT_URL } from "./config";
@@ -14,6 +19,7 @@ export interface GovernanceLinksPage {
   links: GovernanceLink[];
   pagination: PaginationMeta;
   stats: LinkStats;
+  summary: LinksSummary | null;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -122,13 +128,25 @@ const ACTION_META: Record<string, { label: string; color: string }> = {
   link_created: { label: "Link created", color: "#10b981" },
 };
 
+function mapResults(raw: unknown): LinkResults | null {
+  const r = raw as { count?: number; value_cents?: number; currency?: string } | null | undefined;
+  if (!r) return null;
+  return { count: r.count ?? 0, valueCents: r.value_cents ?? 0, currency: r.currency ?? "USD" };
+}
+
 function mapLink(raw: Record<string, unknown>): GovernanceLink {
+  const campaign = raw.campaign as LinkCampaignInfo | null | undefined;
+  const daily = raw.daily_people as number[] | undefined;
   return {
     id: raw.lookup_code as string,
     lookup_code: raw.lookup_code as string,
     name: (raw.title as string) || (raw.lookup_code as string),
+    title: (raw.title as string | null) || null,
     dest: (raw.original_url as string) ?? "",
-    short: `${SHORT_URL}/${raw.lookup_code}`,
+    // The customer's own domain when it is live (go.yourbrand.com/abc), thin.ly otherwise.
+    short: (raw.short_url as string) || `${SHORT_URL}/${raw.lookup_code}`,
+    domain: (raw.domain as string | null) ?? null,
+    customDomainId: (raw.custom_domain_id as number | null) ?? null,
     state: (raw.state as LinkState) ?? "draft",
     clicks: (raw.clicks_count as number) ?? 0,
     cap: (raw.click_cap as number | null) ?? null,
@@ -137,12 +155,39 @@ function mapLink(raw: Record<string, unknown>): GovernanceLink {
     expiresAt: (raw.expires_at as string | null) ?? null,
     pausedRedirectUrl: (raw.paused_redirect_url as string | null) ?? null,
     expiredRedirectUrl: (raw.expired_redirect_url as string | null) ?? null,
-    campaign: null,
+    campaign: campaign?.name ?? null,
     linkCampaignId: (raw.link_campaign_id as number | null) ?? null,
-    linkCampaignColor: null,
-    qrImageUrl: null,
+    linkCampaignColor: campaign?.color ?? null,
+    qrImageUrl: (raw.qr_image_url as string | null) ?? null,
     rulesCount: (raw.routing_rules_count as number) ?? 0,
     rules: [],
+    createdAt: (raw.created_at as string | null) ?? null,
+    isSafe: (raw.is_safe as boolean | null) ?? null,
+    peopleWeek: (raw.people_7d as number) ?? 0,
+    peoplePriorWeek: (raw.people_prior_7d as number) ?? 0,
+    change: (raw.change as WeekChange | null) ?? null,
+    dailyPeople: Array.isArray(daily) && daily.length === 7 ? daily : [0, 0, 0, 0, 0, 0, 0],
+    lastClickedAt: (raw.last_clicked_at as string | null) ?? null,
+    results: mapResults(raw.results),
+    campaignInfo: campaign ?? null,
+    channel: (raw.channel as { name: string; kind: string } | null) ?? null,
+    attention: (raw.attention as LinkAttention[] | undefined) ?? [],
+  };
+}
+
+function mapSummary(raw: Record<string, unknown> | undefined): LinksSummary | null {
+  if (!raw) return null;
+  const best = raw.best_link as { lookup_code: string; title: string; people_7d: number } | null;
+  const attention = (raw.attention as { count?: number; reasons?: Record<string, number> } | undefined) ?? {};
+  return {
+    peopleWeek: (raw.people_7d as number) ?? 0,
+    peoplePriorWeek: (raw.people_prior_7d as number) ?? 0,
+    change: (raw.change as WeekChange | null) ?? null,
+    bestLink: best ? { lookupCode: best.lookup_code, title: best.title, peopleWeek: best.people_7d } : null,
+    attention: { count: attention.count ?? 0, reasons: attention.reasons ?? {} },
+    resultsWeek: mapResults(raw.results_7d) ?? { count: 0, valueCents: 0, currency: "USD" },
+    tracking: Boolean(raw.tracking),
+    campaigns: (raw.campaigns as LinksSummary["campaigns"] | undefined) ?? [],
   };
 }
 
@@ -196,7 +241,14 @@ async function req<T>(
 
 export async function fetchGovernanceLinks(
   jwtToken: string,
-  opts: { page?: number; search?: string; state?: string; sortBy?: string; order?: string } = {},
+  opts: {
+    page?: number;
+    search?: string;
+    state?: string;
+    sortBy?: string;
+    order?: string;
+    campaignId?: number | null;
+  } = {},
 ): Promise<GovernanceLinksPage> {
   const params = new URLSearchParams();
   if (opts.page && opts.page > 1) params.set("page", String(opts.page));
@@ -204,12 +256,14 @@ export async function fetchGovernanceLinks(
   if (opts.state && opts.state !== "all") params.set("state", opts.state);
   if (opts.sortBy)                params.set("sort_by", opts.sortBy);
   if (opts.order)                 params.set("order", opts.order);
+  if (opts.campaignId != null)    params.set("campaign_id", String(opts.campaignId));
 
   const qs = params.toString();
   const data = await req<{
     links: Record<string, unknown>[];
     pagination: Record<string, unknown>;
     stats: Record<string, unknown>;
+    summary?: Record<string, unknown>;
   }>(jwtToken, "GET", `/api/v1/links${qs ? `?${qs}` : ""}`);
 
   return {
@@ -229,7 +283,9 @@ export async function fetchGovernanceLinks(
       expired:     (data.stats?.expired      as number) ?? 0,
       draft:       (data.stats?.draft        as number) ?? 0,
       totalClicks: (data.stats?.total_clicks as number) ?? 0,
+      attention:   (data.stats?.attention    as number) ?? 0,
     },
+    summary: mapSummary(data.summary),
   };
 }
 
@@ -263,6 +319,8 @@ export async function createGovernedLink(
       activates_at: payload.activatesAt,
       expires_at: payload.expiresAt,
       link_campaign_id: payload.linkCampaignId,
+      // Left out: the default domain. "" asks for thin.ly; an id, that own domain.
+      ...(payload.customDomainId !== undefined ? { custom_domain_id: payload.customDomainId ?? "" } : {}),
     },
   };
 
@@ -390,6 +448,18 @@ export async function updateLifecycleSchedule(
       expires_at: expiresAt,
     },
   });
+}
+
+/** Show a link with one of the customer's own domains, or with thin.ly (null). It keeps working on both. */
+export async function setLinkDomain(
+  jwtToken: string,
+  lookupCode: string,
+  customDomainId: number | null,
+): Promise<GovernanceLink> {
+  const data = await req<{ link: Record<string, unknown> }>(jwtToken, "PATCH", `/api/v1/links/${lookupCode}`, {
+    link: { custom_domain_id: customDomainId ?? "" },
+  });
+  return mapLink(data.link ?? {});
 }
 
 export async function assignLinkToCampaign(

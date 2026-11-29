@@ -1,22 +1,59 @@
 /**
- * PublicProfilePage — the thin.ly/@handle route.
+ * PublicProfilePage: thin.ly/@handle, for everyone, and the page's editor for
+ * its owner.
  *
- * Fetches the by-handle profile (passing the auth token when present so the API
- * resolves `is_owner`). Renders the public profile, a private placeholder, or a
- * not-found state. Owner-mode editing is layered on next (task #11); for now the
- * owner sees their public page like any visitor.
+ * Fetches the page by handle (with the visitor's token, so the server can say
+ * `is_owner`), then shows it, a private placeholder or "not found". Its owner
+ * gets the same page with an owner bar and the page's edit controls in place;
+ * Preview (`?view=public`) shows it exactly as visitors see it.
  */
-import MainLayout from '@/components/layouts/MainLayout';
-import ProfileEditor from '@/components/profile/ProfileEditor';
 import PublicProfile, { PrivateProfileCard } from '@/components/profile/PublicProfile';
+import OwnerBar from '@/components/profile/owner/OwnerBar';
+import OwnerPageProvider from '@/components/profile/owner/OwnerPageProvider';
+import OwnerHighlights from '@/components/profile/owner/OwnerHighlights';
+import OwnerPosts from '@/components/profile/owner/OwnerPosts';
+import EditPostButton from '@/components/profile/owner/EditPostButton';
+import OwnerLinks from '@/components/profile/owner/OwnerLinks';
+import MadeWithThinly from '@/components/brand/MadeWithThinly';
+import ThinlyLogo from '@/components/brand/ThinlyLogo';
+import OwnerSupport from '@/components/profile/owner/OwnerSupport';
+import OwnerTiers from '@/components/profile/owner/OwnerTiers';
+import PageSettingsDrawer from '@/components/profile/owner/PageSettingsDrawer';
+import SupportPlaceholder from '@/components/support/SupportPlaceholder';
+import MembershipPlaceholder from '@/components/memberships/MembershipPlaceholder';
+import SupportCard from '@/components/support/SupportCard';
+import SupporterComments from '@/components/support/SupporterComments';
+import FanSignInSheet from '@/components/fans/FanSignInSheet';
+import ProfileMoreMenu from '@/components/fans/ProfileMoreMenu';
+import PostsSection, { HighlightsRow } from '@/components/posts/PostsSection';
+import PostViewer from '@/components/posts/PostViewer';
+import MembersSection from '@/components/memberships/MembersSection';
+import { closeSupportSheet } from '@/components/profile/layout';
+import { visibleLinks, yearFrom } from '@/components/profile/format';
+import CoverEdit from '@/components/profile/owner/CoverEdit';
+import { AvatarEdit, BioEdit, DetailsEdit, NameEdit, SocialsEdit } from '@/components/profile/owner/HeroEdits';
+import { pageSections, type PageMode } from '@/components/profile/pageSections';
+import FollowButton from '@/components/social/FollowButton';
+import { useFollow } from '@/components/social/useFollow';
+import FollowersSheet from '@/components/social/FollowersSheet';
+import HeldCommentsSheet from '@/components/social/HeldCommentsSheet';
+import NotificationsBell from '@/components/social/NotificationsBell';
+import SearchButton from '@/components/discovery/SearchButton';
+import ToastHost from '@/components/social/ToastHost';
+import { toast } from '@/components/social/toast';
+import '@/components/social/social.css';
+import { captureArrival, readArrival } from '@/utils/attribution';
+import { startWebVitals } from '@/utils/webVitals';
 import '@/components/profile/profile.css';
+import '@/components/posts/posts.css';
 import { getPublicProfile, isPrivateProfile } from '@/apis/profile';
-import { DASHBOARD_ROUTE, REGISTER_ROUTE } from '@/routes';
-import type { PublicProfileResponse } from '@/types';
+import { startMembership, type JoinRequest } from '@/apis/memberships';
+import { DASHBOARD_ROUTE, FAN_HOME_ROUTE, MEMBERS_ROUTE, REGISTER_ROUTE } from '@/routes';
+import type { Profile, PublicProfileResponse } from '@/types';
 import { getCachedUser } from '@/utils/userCache';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCookies } from 'react-cookie';
-import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import HomePage from './HomePage';
 
 type LoadState =
@@ -26,29 +63,54 @@ type LoadState =
   | { status: 'ready'; data: PublicProfileResponse };
 
 export default function PublicProfilePage() {
-  const { handle: rawHandle = '' } = useParams();
+  // `code`: /@handle/p/<code> opens that post over the page (phase 2).
+  const { handle: rawHandle = '', code } = useParams();
   const [searchParams] = useSearchParams();
-  const asVisitor = searchParams.get('view') === 'public';
+  const navigate = useNavigate();
+  const location = useLocation();
+  // The owner's "Preview": the page exactly as visitors see it.
+  const previewing = searchParams.get('view') === 'public';
   const [cookies] = useCookies(['token']);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  const [signingIn, setSigningIn] = useState(false);
+  // "Join thin.ly …": what signing in is for, and what to do once it's done.
+  const [signInWhy, setSignInWhy] = useState<string | undefined>(undefined);
+  const afterSignIn = useRef<{ run: (jwt: string) => void; cancel: () => void } | null>(null);
+  // A highlight's posts, in its order, while it's open in the viewer.
+  const [sequence, setSequence] = useState<string[] | null>(null);
+
+  // Remember how this visitor arrived (thin.ly click id, UTM tags, referrer)
+  // so support given later in the visit is credited to the right link.
+  useEffect(() => {
+    captureArrival();
+  }, []);
 
   // This route matches any single root segment; only "@handle" is a profile.
   // Anything else preserves the app's catch-all (marketing home) behaviour.
   const isProfilePath = rawHandle.startsWith('@');
   const handle = rawHandle.replace(/^@/, '');
 
-  // Fast-path: if the cached current user already owns this handle, we render
-  // the editor (in the app shell) immediately — no public fetch, and no flash
-  // of the public/marketing chrome before swapping to the editor.
+  // Only a hint while loading (page speed below); whether this is the
+  // owner's page comes from the server's answer.
   const cachedUser = cookies.token ? getCachedUser() : null;
   const cachedOwner = !!cachedUser?.handle && cachedUser.handle.toLowerCase() === handle.toLowerCase();
-  const ownerEditor = cachedOwner && !asVisitor;
+
+  // Page speed from real visits (CREATOR_PAGES.md §12): the first page of the
+  // visit only. Creators looking at their own page aren't counted; their
+  // warm caches would make it look faster than visitors find it.
+  useEffect(() => {
+    if (isProfilePath && !cachedOwner) startWebVitals(code ? 'post' : 'profile');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
-    // Skip the public fetch when we'll render the editor anyway.
-    if (!isProfilePath || ownerEditor) return;
+    if (!isProfilePath) return;
     let active = true;
-    setState({ status: 'loading' });
+    // Signing in on the page fetches it again as that person (a member sees
+    // their posts open); the page stays on screen meanwhile.
+    setState((current) =>
+      current.status === 'ready' && current.data.handle.toLowerCase() === handle.toLowerCase() ? current : { status: 'loading' },
+    );
     getPublicProfile(handle, cookies.token)
       .then((data) => active && setState({ status: 'ready', data }))
       .catch((err: unknown) => {
@@ -58,60 +120,314 @@ export default function PublicProfilePage() {
     return () => {
       active = false;
     };
-  }, [handle, isProfilePath, ownerEditor, cookies.token]);
+  }, [handle, isProfilePath, cookies.token]);
 
   const loggedIn = Boolean(cookies.token);
+  // A fan account's home is its own corner, not the link tools.
+  const isFan = loggedIn && cachedUser?.onboarding === 'fan';
+  // The page's owner gets it with its edit controls (fans never own a page).
+  const ownerPayload =
+    state.status === 'ready' && !isPrivateProfile(state.data) && state.data.is_owner === true && !isFan ? state.data : null;
+  const updatePayload = useCallback(
+    (change: (page: Profile) => Profile) =>
+      setState((current) =>
+        current.status === 'ready' && !isPrivateProfile(current.data) ? { ...current, data: change(current.data) } : current,
+      ),
+    [],
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // The viewer's address follows the post on show, replacing as it moves so
+  // Back closes it. Closing steps back when this page opened the post (its
+  // links say so in `fromPage`), and otherwise shows the page: someone who
+  // arrived on the post's own link, or from elsewhere in the app, lands on
+  // the creator's page rather than wherever they were before.
+  const pagePath = `/@${handle}`;
+  const fromPage = Boolean((location.state as { fromPage?: boolean } | null)?.fromPage);
+  const openPost = (next: string) => navigate(`${pagePath}/p/${next}`, { replace: Boolean(code), state: location.state });
+  const closePost = () => {
+    setSequence(null);
+    if (fromPage) return navigate(-1);
+    // Back to the page, still previewing if the owner was.
+    navigate(previewing ? `${pagePath}?view=public` : pagePath, { replace: true });
+  };
+  const openHighlight = (codes: string[]) => {
+    if (codes.length === 0) return;
+    setSequence(codes);
+    navigate(`${pagePath}/p/${codes[0]}`, { state: { fromPage: true } });
+  };
+
+  // Joining needs an account (members manage it later). A visitor who isn't
+  // signed in gets the one-step sheet; the action then carries on with the
+  // new session. Resolves false when they close the sheet instead.
+  const withAccount = (why: string | undefined, action: (jwt: string) => Promise<boolean>): Promise<boolean> => {
+    if (cookies.token) return action(cookies.token);
+    return new Promise((resolve, reject) => {
+      afterSignIn.current?.cancel();
+      afterSignIn.current = { run: (jwt) => void action(jwt).then(resolve, reject), cancel: () => resolve(false) };
+      // One sheet at a time: the phone's support sheet makes way for sign-in.
+      closeSupportSheet();
+      setSignInWhy(why);
+      setSigningIn(true);
+    });
+  };
+  const signIn = () => {
+    setSignInWhy(undefined);
+    setSigningIn(true);
+  };
+  const signedIn = (jwt: string) => {
+    const next = afterSignIn.current;
+    afterSignIn.current = null;
+    next?.run(jwt);
+  };
+  const closeSignIn = () => {
+    setSigningIn(false);
+    const next = afterSignIn.current;
+    afterSignIn.current = null;
+    next?.cancel();
+  };
+  // Phase 4 asks why in its own words ("to follow @maria", "to comment").
+  const requireAccount = (why: string, action: (jwt: string) => Promise<boolean>) => withAccount(why, action);
+
+  // Following this page, shared by the hero's button and the open post's.
+  const pageData = state.status === 'ready' && !isPrivateProfile(state.data) ? state.data : null;
+  const follow = useFollow({
+    handle: pageData?.handle ?? handle,
+    following: pageData?.viewer?.following ?? false,
+    count: pageData?.followers_count ?? null,
+    token: cookies.token,
+    requireAccount,
+  });
+  // The owner's list of followers, also opened from a "followed you" notice.
+  const [followersOpen, setFollowersOpen] = useState(false);
+  // What the owner's hidden words held: all of it, or one post's.
+  const [heldSheet, setHeldSheet] = useState<{ open: boolean; post: string | null }>({ open: false, post: null });
+  useEffect(() => {
+    if (ownerPayload && searchParams.get('followers') === '1') setFollowersOpen(true);
+    if (ownerPayload && searchParams.get('held') === '1') setHeldSheet({ open: true, post: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(ownerPayload), searchParams]);
+  const focusComment = Number(searchParams.get('comment')) || null;
+
+  // A tier, or "Make this monthly": off to Stripe Checkout, credited to how
+  // they arrived and to the post they were looking at.
+  const join = (request: JoinRequest, why: string) =>
+    withAccount(why, async (jwt) => {
+      const arrival = readArrival();
+      const { url } = await startMembership(jwt, handle, {
+        ...request,
+        cid: arrival?.cid ?? null,
+        utm: arrival?.utm,
+        referrer: arrival?.referrer || undefined,
+        post_code: code,
+      });
+      window.location.assign(url);
+      return true;
+    });
+  const joinTier = (tierId: number) => join({ tier_id: tierId }, 'to become a member');
+  const supportMonthly = (amountCents: number) => join({ monthly_amount_cents: amountCents }, 'to support every month');
+
+  // The page, as its viewer should see it (pageSections.ts decides what shows).
+  const renderPage = (data: Profile) => {
+    // Safety follows ownership, not the mode: the owner never pays on their
+    // own page, previewing or not.
+    const isOwner = data.is_owner === true && !isFan;
+    const mode: PageMode = isOwner ? (previewing ? 'preview' : 'owner') : 'visitor';
+    const sections = pageSections({
+      mode,
+      postsEnabled: Boolean(data.posts_enabled && data.grid),
+      postsCount: data.posts_count ?? 0,
+      linksCount: visibleLinks(data.links).length,
+      support: { live: Boolean(data.support), emoji: data.support?.unit_emoji, wallCount: data.support?.recent.length ?? 0 },
+      members: { enabled: Boolean(data.members_enabled), tiersCount: data.tiers?.length ?? 0, isMember: Boolean(data.membership) },
+    });
+    const displayName = data.display_name?.trim() || `@${data.handle}`;
+    const showPosts = sections.tabs.includes('posts') && data.grid;
+
+    const editing = mode === 'owner';
+
+    return (
+      <PublicProfile
+        profile={data}
+        promptVerify={editing}
+        edit={
+          editing
+            ? {
+                name: <NameEdit />,
+                bio: <BioEdit />,
+                details: <DetailsEdit joined={yearFrom(data.created_at)} />,
+                socials: <SocialsEdit />,
+                avatar: <AvatarEdit />,
+                cover: <CoverEdit />,
+              }
+            : undefined
+        }
+        links={editing ? <OwnerLinks /> : undefined}
+        tabs={sections.tabs}
+        defaultTab={sections.defaultTab}
+        supportLabel={sections.heroSupport}
+        joinLabel={sections.heroJoin}
+        barLabel={sections.barLabel}
+        openOnLoad={searchParams.get('membership') ? 'members' : searchParams.get('support') ? 'support' : null}
+        extraActions={isOwner ? undefined : <ProfileMoreMenu handle={data.handle} />}
+        follow={
+          !isOwner ? (
+            <FollowButton following={follow.following} onToggle={follow.toggle} />
+          ) : previewing ? (
+            // What visitors see; the owner can't follow their own page.
+            <FollowButton following={false} onToggle={() => toast('Visitors see Follow here. You can’t follow your own page.')} />
+          ) : undefined
+        }
+        followersCount={
+          !isOwner ? follow.count : previewing && data.show_followers === false ? null : data.followers_count
+        }
+        onFollowersClick={editing ? () => setFollowersOpen(true) : undefined}
+        posts={
+          showPosts && data.grid ? (
+            editing ? (
+              <OwnerPosts handle={data.handle} first={data.grid} />
+            ) : (
+              <PostsSection handle={data.handle} first={data.grid} token={cookies.token} />
+            )
+          ) : undefined
+        }
+        highlights={
+          // Above the tabs. The owner always gets the row ("+ New" starts it);
+          // visitors only when there are highlights, else the calm divider.
+          showPosts && data.grid ? (
+            editing ? (
+              <OwnerHighlights handle={data.handle} highlights={data.highlights ?? []} onOpenHighlight={openHighlight} />
+            ) : data.highlights?.length ? (
+              <HighlightsRow handle={data.handle} highlights={data.highlights} token={cookies.token} onOpenHighlight={openHighlight} />
+            ) : undefined
+          ) : undefined
+        }
+        postsCount={showPosts ? data.posts_count : undefined}
+        support={
+          editing && sections.support ? (
+            <OwnerSupport displayName={displayName} />
+          ) : sections.support === 'card' && data.support ? (
+            <SupportCard
+              handle={data.handle}
+              displayName={displayName}
+              support={data.support}
+              placement="column"
+              ownerView={isOwner}
+              monthly={!isOwner && data.members_enabled && data.members_live && !data.membership ? supportMonthly : undefined}
+            />
+          ) : sections.support === 'placeholder' ? (
+            <SupportPlaceholder
+              body={data.is_public === false ? 'Your page is private, so the Support card stays hidden until you open it to visitors.' : undefined}
+            />
+          ) : undefined
+        }
+        members={
+          editing && sections.members ? (
+            <OwnerTiers />
+          ) : sections.members === 'tiers' && data.tiers ? (
+            <MembersSection
+              handle={data.handle}
+              tiers={data.tiers}
+              membership={data.membership ?? null}
+              live={Boolean(data.members_live)}
+              token={cookies.token}
+              onJoin={joinTier}
+              ownerView={isOwner}
+            />
+          ) : sections.members === 'owner-empty' ? (
+            <MembershipPlaceholder
+              action={
+                <RouterLink to={MEMBERS_ROUTE} className="tlp-chip tlp-chip--accent tlp-tier-join">
+                  Make a tier
+                </RouterLink>
+              }
+            />
+          ) : undefined
+        }
+        wall={
+          sections.wall && data.support ? (
+            <SupporterComments
+              compact
+              hidePrompt={isOwner}
+              handle={data.handle}
+              support={data.support}
+              owner={{
+                label: `@${data.handle}`,
+                name: data.display_name?.trim() || data.handle,
+                avatarUrl: data.avatar_url,
+                verified: Boolean(data.verified),
+              }}
+            />
+          ) : undefined
+        }
+      />
+    );
+  };
 
   // Non-"@" root segment → keep the marketing-home catch-all behaviour.
   if (!isProfilePath) return <HomePage />;
-
-  // Resolve ownership either from cache (instant) or from the fetched payload
-  // (covers a stale/empty cache — e.g. a fresh login).
-  const fetchedOwner = state.status === 'ready' && state.data.is_owner === true;
-
-  // Owner → the editor (in-app), unless they explicitly chose "view as visitor".
-  if ((cachedOwner || fetchedOwner) && !asVisitor) {
-    return (
-      <MainLayout>
-        <ProfileEditor />
-      </MainLayout>
-    );
-  }
 
   // Seamless brand splash while the profile loads (Instagram-style centered mark).
   if (state.status === 'loading') {
     return (
       <div className="tlp tlp-splash">
         <div className="tlp-splash-mark">
-          thin<span>.ly</span>
+          <ThinlyLogo height={64} />
         </div>
-        <div className="tlp-splash-tag">// governed · verified · safe</div>
       </div>
     );
   }
 
-  return (
+  const page = (
     <div className="tlp tlp-page">
-      <header className="tlp-topbar">
-        <RouterLink to={DASHBOARD_ROUTE} className="tlp-wordmark">
-          thin<span>.ly</span>
-        </RouterLink>
-        <div className="tlp-topbar-actions">
-          {asVisitor && (cachedOwner || fetchedOwner) ? (
-            <RouterLink to={`/@${handle}`} className="tlp-link-muted">
-              ← Back to editor
-            </RouterLink>
-          ) : loggedIn ? (
-            <RouterLink to={DASHBOARD_ROUTE} className="tlp-link-muted">
-              Dashboard
-            </RouterLink>
-          ) : (
-            <RouterLink to={REGISTER_ROUTE} className="tlp-btn tlp-btn--accent">
-              Create your thin.ly
-            </RouterLink>
-          )}
-        </div>
-      </header>
+      {ownerPayload ? (
+        <>
+          <OwnerBar onOpenSettings={() => setSettingsOpen(true)} />
+          <PageSettingsDrawer
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            onReviewHeld={() => {
+              // One panel at a time.
+              setSettingsOpen(false);
+              setHeldSheet({ open: true, post: null });
+            }}
+          />
+        </>
+      ) : (
+        <header className="tlp-topbar">
+          <RouterLink to={DASHBOARD_ROUTE} className="tlp-wordmark" aria-label="thin.ly home">
+            <ThinlyLogo height={30} />
+          </RouterLink>
+          <div className="tlp-topbar-actions">
+            <SearchButton tone="light" />
+            {loggedIn ? (
+              <>
+                <NotificationsBell token={cookies.token} tone="light" />
+                <RouterLink to={isFan ? FAN_HOME_ROUTE : DASHBOARD_ROUTE} className="tlp-link-muted">
+                  {isFan ? 'Following' : 'Dashboard'}
+                </RouterLink>
+              </>
+            ) : (
+              <>
+                <button type="button" className="tlp-link-muted" onClick={signIn}>
+                  Sign in
+                </button>
+                <RouterLink to={REGISTER_ROUTE} className="tlp-btn tlp-btn--accent tlp-topbar-join">
+                  <span className="tlp-join-long">Create your thin.ly</span>
+                  <span className="tlp-join-short">Sign up</span>
+                </RouterLink>
+              </>
+            )}
+          </div>
+        </header>
+      )}
+      <FanSignInSheet
+        open={signingIn}
+        onClose={closeSignIn}
+        why={signInWhy}
+        handle={handle}
+        onSignedIn={(_user, jwt) => signedIn(jwt)}
+      />
 
       <main className="tlp-body">
         {state.status === 'not_found' && (
@@ -129,24 +445,71 @@ export default function PublicProfilePage() {
         )}
 
         {state.status === 'ready' &&
-          (isPrivateProfile(state.data) ? (
-            <PrivateProfileCard name={state.data.display_name} />
-          ) : (
-            <PublicProfile profile={state.data} />
-          ))}
+          (isPrivateProfile(state.data) ? <PrivateProfileCard name={state.data.display_name} /> : renderPage(state.data))}
       </main>
+
+      {code && state.status === 'ready' && !isPrivateProfile(state.data) && state.data.posts_enabled && (
+        <PostViewer
+          key={sequence ? `h:${sequence[0]}` : 'grid'}
+          handle={state.data.handle}
+          code={code}
+          sequence={sequence}
+          token={cookies.token}
+          support={state.data.support ?? null}
+          onNavigate={openPost}
+          onClose={closePost}
+          onJoin={state.data.members_live ? joinTier : undefined}
+          onSignIn={signIn}
+          ownerView={state.data.is_owner === true}
+          ownerActions={ownerPayload && !previewing ? (post) => <EditPostButton code={post.code} /> : undefined}
+          accent={state.data.accent}
+          requireAccount={requireAccount}
+          follow={state.data.is_owner === true ? undefined : { following: follow.following, toggle: follow.toggle }}
+          focusComment={focusComment}
+          onReviewHeld={ownerPayload && !previewing ? (post) => setHeldSheet({ open: true, post }) : undefined}
+        />
+      )}
+
+      {ownerPayload && cookies.token && (
+        <>
+          <FollowersSheet
+            open={followersOpen}
+            onClose={() => setFollowersOpen(false)}
+            token={cookies.token}
+            accent={ownerPayload.accent}
+          />
+          <HeldCommentsSheet
+            open={heldSheet.open}
+            post={heldSheet.post}
+            onClose={() => setHeldSheet({ open: false, post: null })}
+            token={cookies.token}
+            handle={ownerPayload.handle}
+            accent={ownerPayload.accent}
+            onChanged={() =>
+              updatePayload((page) => ({ ...page, held_comments_count: Math.max(0, (page.held_comments_count ?? 1) - 1) }))
+            }
+          />
+        </>
+      )}
+      <ToastHost />
 
       <footer className="tlp-footer">
         <div className="tlp-footer-min">
-          <RouterLink to={DASHBOARD_ROUTE} className="tlp-wordmark">
-            thin<span>.ly</span>
-          </RouterLink>
-          <span className="tlp-footer-tag">// governed links · verified safe</span>
-          <RouterLink to={REGISTER_ROUTE} className="tlp-link-muted">
-            Create your own&nbsp;→
-          </RouterLink>
+          {/* Made with thin.ly (CREATOR_PAGES.md, phase 2). Carries this
+              creator's invite code: a visitor who signs up here and later pays
+              earns them both $10 ("Give $10, get $10"). */}
+          <MadeWithThinly to={handle ? `${REGISTER_ROUTE}?ref=${encodeURIComponent(handle.toLowerCase())}` : REGISTER_ROUTE} />
         </div>
       </footer>
     </div>
+  );
+
+  // The owner's page carries their tools (save status, preview, settings).
+  return ownerPayload ? (
+    <OwnerPageProvider token={cookies.token} payload={ownerPayload} updatePayload={updatePayload}>
+      {page}
+    </OwnerPageProvider>
+  ) : (
+    page
   );
 }

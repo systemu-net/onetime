@@ -1,0 +1,374 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+ * posts.css — posts on a creator's public page (CREATOR_PAGES.md §1, phase 2):
+ * tabs, highlights, the grid and the post viewer. Scoped to `.tlp` and built
+ * on the same tokens as profile.css.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/* ── Tabs ───────────────────────────────────────────────────────────────── */
+.tlp-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: clamp(14px, 2cqi, 22px) 0 clamp(14px, 2.4cqi, 22px);
+  border-top: 1px solid var(--line-1);
+}
+.tlp-tab {
+  appearance: none;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px 12px;
+  margin-top: -1px;
+  border-top: 2px solid transparent;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  transition: color var(--dur-base), border-color var(--dur-base);
+}
+.tlp-tab:hover { color: var(--ink-1); }
+.tlp-tab[aria-selected="true"] { color: var(--ink-1); border-top-color: var(--ink-1); }
+.tlp-tab b { font-family: var(--font-sans); font-weight: 600; letter-spacing: 0; }
+.tlp-tab:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 2px; border-radius: 6px; }
+
+/* ── Highlights ─────────────────────────────────────────────────────────── */
+.tlp-highlights {
+  display: flex;
+  gap: clamp(12px, 2.4cqi, 22px);
+  overflow-x: auto;
+  padding: 4px 2px 14px;
+  margin-bottom: 6px;
+  scrollbar-width: none;
+}
+.tlp-highlights::-webkit-scrollbar { display: none; }
+.tlp-highlight {
+  appearance: none; border: 0; background: none; cursor: pointer; padding: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  flex: 0 0 auto; width: clamp(64px, 11cqi, 84px);
+  color: var(--ink-1);
+}
+.tlp-highlight-ring {
+  width: 100%; aspect-ratio: 1; border-radius: 50%;
+  /* Without this the 4:5 cover stretches the circle into an oval. */
+  overflow: hidden; min-height: 0;
+  padding: 3px; background: var(--line-1);
+  transition: background var(--dur-base);
+}
+.tlp-highlight:hover .tlp-highlight-ring { background: var(--accent-d); }
+.tlp-highlight-ring span {
+  display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+  border: 3px solid var(--canvas-2); background: var(--canvas-1);
+}
+.tlp-highlight img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tlp-highlight-title {
+  font-size: 12px; font-weight: 500; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tlp-highlight:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 4px; border-radius: 12px; }
+
+/* ── Grid ───────────────────────────────────────────────────────────────── */
+.tlp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(2px, 0.6cqi, 6px); }
+.tlp-tile {
+  position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden;
+  background: var(--canvas-1); border-radius: clamp(2px, 0.6cqi, 6px);
+  content-visibility: auto; contain-intrinsic-size: auto 300px;
+}
+.tlp-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s var(--ease-out), opacity 0.3s; }
+.tlp-tile:hover img { transform: scale(1.03); }
+.tlp-tile::after {
+  content: ""; position: absolute; inset: 0; background: rgba(15, 15, 23, 0);
+  transition: background var(--dur-base);
+}
+.tlp-tile:hover::after { background: rgba(15, 15, 23, 0.12); }
+.tlp-tile:focus-visible { outline: 3px solid var(--violet-500); outline-offset: 2px; }
+.tlp-tile-badges {
+  position: absolute; top: 8px; right: 8px; z-index: 1;
+  display: flex; gap: 6px; color: #fff;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+.tlp-tile-badges svg { width: 18px; height: 18px; }
+.tlp-grid-more { display: flex; justify-content: center; padding: 22px 0 6px; min-height: 40px; }
+.tlp-grid-empty {
+  text-align: center; color: var(--ink-3); font-size: 14px; padding: 42px 16px;
+  border: 1px dashed var(--line-1); border-radius: var(--radius-bento);
+}
+.tlp-skel { background: linear-gradient(90deg, var(--canvas-1) 0%, #eceee8 50%, var(--canvas-1) 100%); background-size: 200% 100%; animation: tlp-shimmer 1.4s linear infinite; }
+@keyframes tlp-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .tlp-skel { animation: none; }
+  .tlp-tile img { transition: none; }
+}
+
+/* ── The owner's grid: New post, a menu on each tile, drafts and the rest ── */
+.tlp-tile-cell { position: relative; min-width: 0; }
+.tlp-tile-cell > .tlp-tile { width: 100%; }
+.tlp-tile-owner { position: absolute; top: 6px; left: 6px; z-index: 2; }
+.tlp-tile-menu-btn {
+  width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(15, 15, 23, 0.55); color: #fff; backdrop-filter: blur(4px);
+  opacity: 0; transition: opacity 0.15s;
+}
+.tlp-tile-cell:hover .tlp-tile-menu-btn, .tlp-tile-menu-btn:focus-visible, .tlp-tile-menu-btn[data-open] { opacity: 1; }
+.tlp-tile-menu-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (hover: none) { .tlp-tile-menu-btn { opacity: 1; } }
+.tlp-tile--new {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent-d) 45%, transparent);
+  background: var(--accent-3); color: var(--accent-d);
+  font-family: var(--font-sans); font-size: 14px; font-weight: 600; text-decoration: none;
+}
+.tlp-tile--new::after { display: none; }
+.tlp-tile--new:hover { background: color-mix(in srgb, var(--accent-3) 60%, #fff); }
+.tlp-posts-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.tlp-posts-toolbar b { font-weight: 700; }
+.tlp-highlight-cell { position: relative; flex: 0 0 auto; }
+.tlp-highlight-edit {
+  position: absolute; top: 0; right: 0; width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+  border: 2px solid var(--canvas-1); background: var(--ink-1); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.tlp-highlight--add .tlp-highlight-ring { background: transparent; border: 1.5px dashed color-mix(in srgb, var(--accent-d) 50%, transparent); padding: 2px; }
+.tlp-highlight--add .tlp-highlight-ring span {
+  display: flex; align-items: center; justify-content: center;
+  border-color: transparent; background: var(--accent-3); color: var(--accent-d);
+}
+.tlp-menu-stats {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line-1);
+  font-size: 12.5px; color: var(--ink-2);
+}
+.tlp-menu-stats span { display: inline-flex; align-items: center; gap: 4px; }
+.tlp-menu-stats b { color: var(--mint-d); }
+
+/* ── Membership (phase 3): a card in the support column, or the phone sheet ── */
+.tlp-members {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 20px; border-radius: 22px;
+  background: #fff; border: 1px solid rgba(0, 0, 0, 0.05); box-shadow: var(--shadow-bento-sm);
+  scroll-margin-top: 96px;
+}
+.tlp-members-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tlp-members--empty { border-style: dashed; border-color: color-mix(in srgb, var(--ink-1) 20%, transparent); background: rgba(255, 255, 255, 0.7); box-shadow: none; }
+.tlp-members-title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 20px; letter-spacing: -0.02em; color: var(--ink-1); }
+.tlp-tiers { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.tlp-tier {
+  display: flex; flex-direction: column; gap: 12px; padding: 16px;
+  background: var(--canvas-1); border: 1px solid var(--line-1); border-radius: 16px;
+}
+.tlp-tier--mine { border-color: var(--accent-d); box-shadow: 0 0 0 2px var(--accent-3); }
+.tlp-tier h3 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 20px; letter-spacing: -0.02em; }
+.tlp-tier-price { margin: 4px 0 0; color: var(--ink-3); font-size: 14px; }
+.tlp-tier-price b { color: var(--ink-1); font-size: 22px; font-family: var(--font-display); }
+.tlp-tier ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--ink-2); flex: 1; }
+.tlp-tier li { display: flex; gap: 8px; align-items: flex-start; }
+.tlp-tier li svg { flex: 0 0 auto; margin-top: 2px; color: var(--accent-d); }
+.tlp-tier-join { justify-content: center; }
+.tlp-chip:disabled { opacity: 0.55; cursor: not-allowed; }
+.tlp-member-note { margin: 0; font-size: 14px; color: var(--ink-2); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tlp-member-note a { color: var(--accent-d); }
+.tlp-member-small { margin: 0; font-size: 12.5px; color: var(--ink-4); }
+.tlp-member-error { margin: 0; font-size: 13.5px; color: var(--coral-d); }
+.tlp-member-banner {
+  display: flex; align-items: flex-start; gap: 12px; padding: 16px;
+  background: var(--accent-3); border-radius: var(--radius-bento); color: var(--ink-1);
+}
+.tlp-member-banner > div { flex: 1; }
+.tlp-member-banner p { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); white-space: pre-line; }
+
+/* Locked members-only posts: the blur, a lock, and the way in. */
+.tlp-tile--locked img { filter: blur(14px) saturate(1.1); transform: scale(1.15); }
+.tlp-tile--locked:hover img { transform: scale(1.18); }
+.tlp-tile-lock {
+  position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
+  color: #fff;
+}
+/* A dark disc so the lock reads on any blur, light or dark. */
+.tlp-tile-lock svg {
+  box-sizing: content-box; padding: 12px; border-radius: 999px;
+  background: rgba(15, 15, 23, 0.42); backdrop-filter: blur(2px);
+}
+.tlp-locked {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 24px; text-align: center; color: #fff; background: rgba(15, 15, 23, 0.25);
+}
+.tlp-locked b { font-size: 17px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+.tlp-locked .tlp-chip { border-color: transparent; }
+.tlp-locked-small { font-size: 13px; color: rgba(255, 255, 255, 0.92); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+.tlp-locked-small button { appearance: none; border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* ── Footer: Made with thin.ly ──────────────────────────────────────────── */
+/* "Made with thin.ly" (MadeWithThinly): thin.ly's icon on its night tile, then
+   the words, the name in the display face with its dot in the icon's sunset.
+   The corners are concentric with the icon's (its 5.2 px plus the 6 px inset).
+   On hover the card lifts and the icon tips back like a game cartridge. */
+.tlp-made {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 6px 14px 6px 6px; border-radius: 11.2px;
+  background: var(--canvas-2); border: 1px solid var(--line-1);
+  font-size: 13px; line-height: 1; color: var(--ink-3); text-decoration: none; white-space: nowrap;
+  transition: border-color var(--dur-base), transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base);
+}
+.tlp-made:hover {
+  border-color: color-mix(in srgb, #ff2e88 30%, var(--line-1));
+  box-shadow: var(--shadow-bento-sm);
+  transform: translateY(-1px);
+}
+.tlp-made:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 3px; }
+.tlp-made-mark { flex: none; display: block; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tlp-made b {
+  font-family: var(--font-display); font-size: 14.5px; font-weight: 700; letter-spacing: -0.015em;
+  color: var(--ink-1);
+}
+/* Plain inline, against the global `span { display: inline-block }`: the dot
+   stays in the name's text run, so it's read as "thin.ly". */
+.tlp-made-lead, .tlp-made-dot { display: inline; }
+.tlp-made-dot { color: #ff6a3d; }
+@media (prefers-reduced-motion: no-preference) {
+  .tlp-made:hover .tlp-made-mark { transform: rotate(-8deg) scale(1.12); }
+}
+
+/* ── Viewer ─────────────────────────────────────────────────────────────── */
+.tlp-viewer {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 10, 14, 0.82);
+  padding: 24px 72px;
+  animation: tlp-fade 0.18s ease-out both;
+}
+/* Focus comes back here after moving between posts; it needs no ring. */
+.tlp-viewer:focus { outline: none; }
+@keyframes tlp-fade { from { opacity: 0; } to { opacity: 1; } }
+.tlp-viewer-close, .tlp-viewer-nav {
+  position: absolute; z-index: 2;
+  appearance: none; border: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12); color: #fff;
+  transition: background var(--dur-base);
+}
+.tlp-viewer-close:hover, .tlp-viewer-nav:hover { background: rgba(255, 255, 255, 0.24); }
+.tlp-viewer-close { top: 16px; right: 16px; }
+.tlp-viewer-nav--prev { left: 16px; top: 50%; transform: translateY(-50%); }
+.tlp-viewer-nav--next { right: 16px; top: 50%; transform: translateY(-50%); }
+.tlp-viewer-close:focus-visible, .tlp-viewer-nav:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.tlp-viewer-panel {
+  display: grid; grid-template-columns: minmax(0, 1fr) 360px;
+  width: min(1120px, 100%); max-height: calc(100vh - 48px);
+  background: var(--canvas-2); border-radius: 14px; overflow: hidden;
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.6);
+}
+.tlp-viewer-media { background: #0d0d12; display: flex; align-items: center; justify-content: center; min-height: 0; }
+.tlp-viewer-side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line-1); }
+.tlp-viewer-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line-1); }
+.tlp-viewer-avatar {
+  width: 34px; height: 34px; border-radius: 50%; overflow: hidden; flex: 0 0 auto;
+  background: var(--accent-3); color: var(--accent-d);
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px;
+}
+.tlp-viewer-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.tlp-viewer-who { min-width: 0; line-height: 1.25; }
+.tlp-viewer-who b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tlp-viewer-who span { font-size: 12.5px; color: var(--ink-3); }
+.tlp-viewer-body { flex: 1 1 auto; overflow-y: auto; padding: 16px; font-size: 14.5px; line-height: 1.55; color: var(--ink-1); }
+.tlp-viewer-caption { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.tlp-viewer-caption a, .tlp-tag { color: var(--accent-d); text-decoration: none; font-weight: 500; }
+.tlp-viewer-caption a:hover { text-decoration: underline; }
+.tlp-viewer-time { display: block; margin-top: 12px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-4); }
+.tlp-viewer-foot { border-top: 1px solid var(--line-1); padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.tlp-viewer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tlp-viewer-note { font-size: 12.5px; color: var(--ink-3); margin: 0; }
+.tlp-viewer-qr { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--line-1); border-radius: 12px; }
+.tlp-viewer-qr img { width: 96px; height: 96px; }
+.tlp-viewer-qr p { margin: 0; font-size: 12.5px; color: var(--ink-3); }
+.tlp-chip {
+  appearance: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 14px; border-radius: var(--radius-pill);
+  border: 1px solid var(--line-1); background: var(--canvas-2); color: var(--ink-1);
+  font: 500 13px/1 var(--font-sans); text-decoration: none;
+  transition: border-color var(--dur-base), background var(--dur-base);
+}
+.tlp-chip:hover { border-color: var(--ink-3); }
+.tlp-chip--accent { background: var(--ink-1); border-color: var(--ink-1); color: #fff; }
+.tlp-chip--accent:hover { background: var(--ink-2); }
+.tlp-chip:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 2px; }
+
+/* The photos: one frame at the post's shape, swiped or stepped through. */
+.tlp-carousel { position: relative; width: 100%; }
+.tlp-carousel-track {
+  display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.tlp-carousel-track::-webkit-scrollbar { display: none; }
+.tlp-carousel-slide { flex: 0 0 100%; scroll-snap-align: center; position: relative; }
+.tlp-carousel-slide img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  background-size: cover; background-position: center;
+}
+.tlp-carousel-arrow {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 1;
+  appearance: none; border: 0; cursor: pointer;
+  width: 32px; height: 32px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.88); color: var(--ink-1);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+.tlp-carousel-arrow--prev { left: 10px; }
+.tlp-carousel-arrow--next { right: 10px; }
+.tlp-carousel-arrow:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 2px; }
+.tlp-carousel-dots { position: absolute; bottom: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 5px; pointer-events: none; }
+.tlp-carousel-dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.5); transition: background var(--dur-base); }
+.tlp-carousel-dots span[data-on="true"] { background: #fff; }
+
+/* The support sheet over the viewer. */
+.tlp-sheet {
+  position: fixed; inset: 0; z-index: 90; overflow-y: auto;
+  background: rgba(10, 10, 14, 0.6);
+  display: flex; align-items: flex-start; justify-content: center; padding: 6vh 12px 24px;
+}
+.tlp-sheet-inner { position: relative; width: min(640px, 100%); }
+.tlp-sheet-close {
+  position: fixed; top: 12px; right: 12px; z-index: 91;
+  appearance: none; border: 0; cursor: pointer;
+  width: 40px; height: 40px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.94); color: var(--ink-1);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.22);
+}
+.tlp-sheet-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ── Phone: the viewer is the page, and scrolling moves through the posts ── */
+@media (max-width: 899px) {
+  .tlp-viewer { display: block; padding: 0; background: var(--canvas-2); overflow-y: auto; animation: none; }
+  .tlp-viewer-close { position: fixed; top: 10px; left: 10px; right: auto; background: rgba(15, 15, 23, 0.06); color: var(--ink-1); }
+  .tlp-viewer-nav { display: none; }
+  .tlp-viewer-bar {
+    position: sticky; top: 0; z-index: 1; height: 62px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line-1);
+    font-weight: 600; font-size: 15px;
+  }
+  .tlp-viewer-feed { display: flex; flex-direction: column; }
+  .tlp-viewer-panel {
+    display: block; width: 100%; max-height: none; border-radius: 0; box-shadow: none;
+    border-bottom: 8px solid var(--canvas-1);
+  }
+  .tlp-viewer-side { border-left: 0; }
+  .tlp-viewer-head { border-bottom: 0; }
+  .tlp-viewer-media { background: var(--canvas-1); }
+  .tlp-viewer-body { overflow: visible; padding-top: 4px; }
+  .tlp-viewer-foot { border-top: 0; padding-top: 0; }
+  .tlp-carousel-arrow { display: none; }
+}
+@media (min-width: 900px) {
+  .tlp-viewer-bar { display: none; }
+  .tlp-viewer-media .tlp-carousel { max-height: calc(100vh - 48px); }
+  .tlp-viewer-media .tlp-carousel-slide img { max-height: calc(100vh - 48px); }
+}

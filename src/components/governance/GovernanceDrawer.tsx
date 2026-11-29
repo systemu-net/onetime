@@ -1,4 +1,13 @@
+// A link's side panel on the Links page. The top answers "what is it and how
+// do I share it": the short link with Copy and Open, and its status. The
+// Controls tab puts the everyday changes first: where it goes, its QR code,
+// pause or resume. Rules, Schedule, Clicks and History are one tap away.
+//
+// `focus` opens straight onto a job: "destination" starts with the address
+// field ready (paste, Enter); "qr" points at the QR code.
+
 import { fetchCampaigns } from "@/apis/campaigns";
+import { fetchDomains } from "@/apis/customDomains";
 import { createQrCode } from "@/apis/qr_codes";
 import {
   assignLinkToCampaign,
@@ -7,137 +16,68 @@ import {
   deleteRoutingRule,
   fetchAuditLog,
   fetchRoutingRules,
+  setLinkDomain,
   transitionLink,
   updateDestination,
   updateFallbackUrls,
   updateLinkName,
 } from "@/apis/governance";
+import { buttonClass, cx, inputClass } from "@/components/copilot/classes";
+import { Btn, CopyButton, Meter, Modal, Pill } from "@/components/copilot/ui";
+import { linkStatus, type OpenFocus } from "@/utils/linkStatus";
 import type { Campaign } from "@/types/campaigns";
-import type {
-  AuditLogEntry,
-  CreateRoutingRulePayload,
-  GovernanceLink,
-  LinkState,
-  RoutingRule,
-} from "@/types/governance";
+import type { AuditLogEntry, CreateRoutingRulePayload, GovernanceLink, LinkState, RoutingRule } from "@/types/governance";
 import { STATE_CONFIG } from "@/types/governance";
-import { useEffect, useState } from "react";
+import { NOT_A_WEB_ADDRESS, normalizeWebAddress } from "@/utils/webAddress";
+import { ExternalLink, PenLine, X } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCookies } from "react-cookie";
 import { AddRuleModal } from "./AddRuleModal";
 import { AuditLogPanel } from "./AuditLogPanel";
-import { GovernanceBadge } from "./GovernanceBadge";
-import { GovernanceDeleteConfirmModal } from "./GovernanceDeleteConfirmModal";
+import "./governance.css";
 import { GovernanceLinkAnalyticsPanel } from "./GovernanceLinkAnalyticsPanel";
 import { RoutingRulesPanel } from "./RoutingRulesPanel";
 import { SchedulePanel } from "./SchedulePanel";
-import {
-  LuShield,
-  LuChartColumn,
-  LuRoute,
-  LuCalendar,
-  LuScrollText,
-} from "react-icons/lu";
-import type { IconType } from "react-icons";
 
-type DrawerTab = "governance" | "routing" | "schedule" | "audit" | "analytics";
+type DrawerTab = "governance" | "analytics" | "routing" | "schedule" | "audit";
 
-// Okabe-Ito colorblind-safe palette (deuteranopia/protanopia/tritanopia friendly).
-// Each tab gets a distinct hue mapped to its semantic meaning.
-// Single alpha (0.18) on the tint reads as a soft pastel on white and a subtle
-// glow on dark zinc-900 — works in both modes without conditional styling.
-const TABS: {
-  id: DrawerTab;
-  label: string;
-  Icon: IconType;
-  color: string; // active accent (text, icon, underline)
-  tint: string; // active background fill
-}[] = [
-  {
-    id: "governance",
-    label: "Governance",
-    Icon: LuShield,
-    color: "#0072B2", // blue — trust, safety
-    tint: "rgba(0, 114, 178, 0.18)",
-  },
-  {
-    id: "analytics",
-    label: "Analytics",
-    Icon: LuChartColumn,
-    color: "#009E73", // bluish green — growth, data
-    tint: "rgba(0, 158, 115, 0.18)",
-  },
-  {
-    id: "routing",
-    label: "Routing",
-    Icon: LuRoute,
-    color: "#CC79A7", // reddish purple — branching paths
-    tint: "rgba(204, 121, 167, 0.20)",
-  },
-  {
-    id: "schedule",
-    label: "Schedule",
-    Icon: LuCalendar,
-    color: "#E69F00", // orange — time, attention
-    tint: "rgba(230, 159, 0, 0.18)",
-  },
-  {
-    id: "audit",
-    label: "Audit",
-    Icon: LuScrollText,
-    color: "#D55E00", // vermillion — record, history
-    tint: "rgba(213, 94, 0, 0.18)",
-  },
+const TABS: { id: DrawerTab; label: string }[] = [
+  { id: "governance", label: "Controls" },
+  { id: "analytics", label: "Clicks" },
+  { id: "routing", label: "Rules" },
+  { id: "schedule", label: "Schedule" },
+  { id: "audit", label: "History" },
 ];
+
+/** The states someone picks between; Archived only shows when a link already is. */
+const STATE_CHOICES: LinkState[] = ["active", "paused", "draft", "expired"];
 
 interface GovernanceDrawerProps {
   link: GovernanceLink;
+  focus?: OpenFocus;
   onClose: () => void;
   onUpdate: (id: string, patch: Partial<GovernanceLink>) => void;
   onDelete: (id: string) => void;
-  onToast: (
-    msg: string,
-    type?: "success" | "info" | "error" | "warning",
-  ) => void;
+  onToast: (msg: string, type?: "success" | "info" | "error" | "warning") => void;
 }
 
-const MAX_CLICKS = 35_000;
-function capPct(clicks: number, cap: number | null) {
-  return cap
-    ? Math.min(100, (clicks / cap) * 100)
-    : Math.min(100, (clicks / MAX_CLICKS) * 100);
-}
-
-export function GovernanceDrawer({
-  link,
-  onClose,
-  onUpdate,
-  onDelete,
-  onToast,
-}: GovernanceDrawerProps) {
+export function GovernanceDrawer({ link, focus, onClose, onUpdate, onDelete, onToast }: GovernanceDrawerProps) {
   const [cookies] = useCookies(["token"]);
   const token = cookies.token as string;
 
   const [tab, setTab] = useState<DrawerTab>("governance");
   const [localLink, setLocalLink] = useState<GovernanceLink>(link);
-  // QR data is enriched asynchronously by the parent; sync it in if it arrives
-  // after the drawer opened. Targeted to qrImageUrl so in-progress local edits
-  // (name / destination / state) aren't clobbered.
+  // QR data may arrive after the panel opened; take it without clobbering edits.
   useEffect(() => {
-    setLocalLink((l) =>
-      l.qrImageUrl === link.qrImageUrl ? l : { ...l, qrImageUrl: link.qrImageUrl },
-    );
+    setLocalLink((l) => (l.qrImageUrl === link.qrImageUrl || !link.qrImageUrl ? l : { ...l, qrImageUrl: link.qrImageUrl }));
   }, [link.qrImageUrl]);
   const [qrBusy, setQrBusy] = useState(false);
-  const [nameDraft, setNameDraft] = useState(link.name);
+  const [nameDraft, setNameDraft] = useState(link.title ?? "");
   const [dest, setDest] = useState(link.dest);
-  const [pausedFallbackUrl, setPausedFallbackUrl] = useState(
-    link.pausedRedirectUrl ?? "",
-  );
-  const [expiredFallbackUrl, setExpiredFallbackUrl] = useState(
-    link.expiredRedirectUrl ?? "",
-  );
+  const [pausedFallbackUrl, setPausedFallbackUrl] = useState(link.pausedRedirectUrl ?? "");
+  const [expiredFallbackUrl, setExpiredFallbackUrl] = useState(link.expiredRedirectUrl ?? "");
   const [editingName, setEditingName] = useState(false);
-  const [editingDest, setEditingDest] = useState(false);
+  const [editingDest, setEditingDest] = useState(focus === "destination");
   const [saving, setSaving] = useState(false);
   const [auditEvents, setAuditEvents] = useState<AuditLogEntry[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
@@ -145,60 +85,109 @@ export function GovernanceDrawer({
   const [rulesLoading, setRulesLoading] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [copiedShortUrl, setCopiedShortUrl] = useState(false);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [assigningCampaign, setAssigningCampaign] = useState(false);
+  const [addRuleOpen, setAddRuleOpen] = useState(false);
+  const [addRuleSubmitting, setAddRuleSubmitting] = useState(false);
+  const [liveDomains, setLiveDomains] = useState<{ id: number; hostname: string }[]>([]);
+  const [switchingDomain, setSwitchingDomain] = useState(false);
+  const qrRef = useRef<HTMLElement>(null);
 
-  // Load campaigns once on mount; derive campaign name from id if not yet populated
+  useEffect(() => {
+    if (!token) return;
+    fetchDomains(token)
+      .then((overview) => setLiveDomains(overview.domains.filter((d) => d.status === "live")))
+      .catch(() => setLiveDomains([]));
+  }, [token]);
+
+  // Which address people are given; the link keeps working on both.
+  const handleDomain = async (value: string) => {
+    setSwitchingDomain(true);
+    try {
+      const updated = await setLinkDomain(token, link.lookup_code, value === "" ? null : Number(value));
+      const patch = { short: updated.short, domain: updated.domain, customDomainId: updated.customDomainId };
+      setLocalLink((l) => ({ ...l, ...patch }));
+      onUpdate(link.id, patch);
+      onToast(
+        `Now shared as ${updated.short.replace(/^https?:\/\//, "")} — ${updated.domain ? "the thin.ly address keeps working too" : "your domain's address keeps working too"}.`,
+        "success",
+      );
+    } catch (err) {
+      onToast((err as Error).message, "error");
+    } finally {
+      setSwitchingDomain(false);
+    }
+  };
+
+  const shortText = localLink.short.replace(/^https?:\/\//, "");
+  const status = linkStatus(localLink);
+
   useEffect(() => {
     if (!token) return;
     fetchCampaigns(token)
       .then((list) => {
         setCampaigns(list);
-        // The API only returns link_campaign_id, not the name/color — resolve them here
         if (localLink.linkCampaignId != null && localLink.campaign == null) {
           const found = list.find((c) => c.id === localLink.linkCampaignId);
-          if (found) {
-            setLocalLink((l) => ({
-              ...l,
-              campaign: found.name,
-              linkCampaignColor: found.accentColor ?? null,
-            }));
-          }
+          if (found) setLocalLink((l) => ({ ...l, campaign: found.name, linkCampaignColor: found.accentColor ?? null }));
         }
       })
       .catch(() => {
-        /* non-critical – silently ignore */
+        /* the campaign picker just stays empty */
       });
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Opened from "QR code": bring the QR card into view.
+  useEffect(() => {
+    if (focus === "qr") requestAnimationFrame(() => qrRef.current?.scrollIntoView({ block: "center" }));
+  }, [focus]);
+
+  // Escape closes the panel — unless it's cancelling an edit in a field, or
+  // closing a dialog opened from the panel.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || isDeleteModalOpen || addRuleOpen) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select")) return;
+      onClose();
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [onClose, isDeleteModalOpen, addRuleOpen]);
+
+  useEffect(() => {
+    if (tab !== "audit") return;
+    setAuditLoading(true);
+    fetchAuditLog(token, link.lookup_code)
+      .then(setAuditEvents)
+      .catch((err: Error) => onToast(`Couldn't load the history: ${err.message}`, "error"))
+      .finally(() => setAuditLoading(false));
+  }, [tab, link.lookup_code, token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (tab !== "routing") return;
+    setRulesLoading(true);
+    fetchRoutingRules(token, link.lookup_code)
+      .then(setRules)
+      .catch((err: Error) => onToast(`Couldn't load the rules: ${err.message}`, "error"))
+      .finally(() => setRulesLoading(false));
+  }, [tab, link.lookup_code, token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Changes ────────────────────────────────────────────────────────────────
 
   const handleAssignCampaign = async (campaignId: number | null) => {
     setAssigningCampaign(true);
     try {
       await assignLinkToCampaign(token, link.lookup_code, campaignId);
-      const found =
-        campaignId == null
-          ? null
-          : (campaigns.find((c) => c.id === campaignId) ?? null);
-      const campaignName = found?.name ?? null;
-      const campaignColor = found?.accentColor ?? null;
-      setLocalLink((l) => ({
-        ...l,
-        campaign: campaignName,
+      const found = campaignId == null ? null : (campaigns.find((c) => c.id === campaignId) ?? null);
+      const patch = {
+        campaign: found?.name ?? null,
         linkCampaignId: campaignId,
-        linkCampaignColor: campaignColor,
-      }));
-      onUpdate(link.id, {
-        campaign: campaignName,
-        linkCampaignId: campaignId,
-        linkCampaignColor: campaignColor,
-      });
-      onToast(
-        campaignId == null
-          ? "Link removed from campaign"
-          : `Link assigned to "${campaignName}"`,
-        "success",
-      );
+        linkCampaignColor: found?.accentColor ?? null,
+        campaignInfo: found ? { id: found.id, name: found.name, color: found.accentColor ?? "#7c3aed", guided: false } : null,
+      };
+      setLocalLink((l) => ({ ...l, ...patch }));
+      onUpdate(link.id, patch);
+      onToast(campaignId == null ? "Taken out of its campaign" : `Moved to “${found?.name}”`, "success");
     } catch (err) {
       onToast((err as Error).message, "error");
     } finally {
@@ -206,45 +195,14 @@ export function GovernanceDrawer({
     }
   };
 
-  // Lazy-load audit log
-  useEffect(() => {
-    if (tab !== "audit") return;
-    setAuditLoading(true);
-    fetchAuditLog(token, link.lookup_code)
-      .then(setAuditEvents)
-      .catch((err: Error) =>
-        onToast(`Audit log error: ${err.message}`, "error"),
-      )
-      .finally(() => setAuditLoading(false));
-  }, [tab, link.lookup_code, token]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Close drawer on Escape key
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
-
-  // Lazy-load routing rules
-  useEffect(() => {
-    if (tab !== "routing") return;
-    setRulesLoading(true);
-    fetchRoutingRules(token, link.lookup_code)
-      .then(setRules)
-      .catch((err: Error) => onToast(`Rules error: ${err.message}`, "error"))
-      .finally(() => setRulesLoading(false));
-  }, [tab, link.lookup_code, token]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const handleStateChange = async (newState: LinkState) => {
+    if (newState === localLink.state) return;
     setSaving(true);
     try {
       await transitionLink(token, link.lookup_code, newState);
       setLocalLink((l) => ({ ...l, state: newState }));
       onUpdate(link.id, { state: newState });
-      onToast(
-        `Link transitioned to ${STATE_CONFIG[newState].label}`,
-        "success",
-      );
+      onToast(`Now ${STATE_CONFIG[newState].label.toLowerCase()} — from the next click.`, "success");
     } catch (err) {
       onToast((err as Error).message, "error");
     } finally {
@@ -253,13 +211,23 @@ export function GovernanceDrawer({
   };
 
   const handleDestSave = async () => {
+    const next = normalizeWebAddress(dest);
+    if (!next) {
+      onToast(NOT_A_WEB_ADDRESS, "error");
+      return;
+    }
+    if (next === localLink.dest) {
+      setEditingDest(false);
+      return;
+    }
     setSaving(true);
     try {
-      await updateDestination(token, link.lookup_code, dest);
-      setLocalLink((l) => ({ ...l, dest }));
-      onUpdate(link.id, { dest });
+      await updateDestination(token, link.lookup_code, next);
+      setLocalLink((l) => ({ ...l, dest: next }));
+      setDest(next);
+      onUpdate(link.id, { dest: next });
       setEditingDest(false);
-      onToast("Destination URL updated across all published links", "success");
+      onToast("Changed. Everyone with the short link goes to the new page from their next click.", "success");
     } catch (err) {
       onToast((err as Error).message, "error");
     } finally {
@@ -270,17 +238,16 @@ export function GovernanceDrawer({
   const handleNameSave = async () => {
     const nextName = nameDraft.trim();
     if (!nextName) {
-      onToast("Link name cannot be empty", "warning");
+      onToast("Give the link a name, or press Esc to keep it as it is.", "warning");
       return;
     }
-
     setSaving(true);
     try {
       await updateLinkName(token, link.lookup_code, nextName);
-      setLocalLink((current) => ({ ...current, name: nextName }));
-      onUpdate(link.id, { name: nextName });
+      setLocalLink((current) => ({ ...current, name: nextName, title: nextName }));
+      onUpdate(link.id, { name: nextName, title: nextName });
       setEditingName(false);
-      onToast("Link name updated", "success");
+      onToast("Renamed", "success");
     } catch (err) {
       onToast((err as Error).message, "error");
     } finally {
@@ -292,14 +259,11 @@ export function GovernanceDrawer({
     try {
       await deleteRoutingRule(token, link.lookup_code, ruleId);
       setRules((rs) => rs.filter((r) => r.id !== ruleId));
-      onToast("Routing rule removed", "success");
+      onToast("Rule removed", "success");
     } catch (err) {
       onToast((err as Error).message, "error");
     }
   };
-
-  const [addRuleOpen, setAddRuleOpen] = useState(false);
-  const [addRuleSubmitting, setAddRuleSubmitting] = useState(false);
 
   const handleAddRule = async (payload: CreateRoutingRulePayload) => {
     setAddRuleSubmitting(true);
@@ -307,7 +271,7 @@ export function GovernanceDrawer({
       const newRule = await createRoutingRule(token, link.lookup_code, payload);
       setRules((rs) => [...rs, newRule]);
       setAddRuleOpen(false);
-      onToast("Routing rule added", "success");
+      onToast("Rule added", "success");
     } catch (err) {
       onToast((err as Error).message, "error");
     } finally {
@@ -316,28 +280,21 @@ export function GovernanceDrawer({
   };
 
   const handleSaveFallbacks = async () => {
+    const paused = pausedFallbackUrl.trim() ? normalizeWebAddress(pausedFallbackUrl) : "";
+    const expired = expiredFallbackUrl.trim() ? normalizeWebAddress(expiredFallbackUrl) : "";
+    if (paused === null || expired === null) {
+      onToast(NOT_A_WEB_ADDRESS, "error");
+      return;
+    }
     setSaving(true);
     try {
-      await updateFallbackUrls(
-        token,
-        link.lookup_code,
-        pausedFallbackUrl,
-        expiredFallbackUrl,
-      );
-      const pausedValue =
-        pausedFallbackUrl.trim() === "" ? null : pausedFallbackUrl.trim();
-      const expiredValue =
-        expiredFallbackUrl.trim() === "" ? null : expiredFallbackUrl.trim();
-      setLocalLink((l) => ({
-        ...l,
-        pausedRedirectUrl: pausedValue,
-        expiredRedirectUrl: expiredValue,
-      }));
-      onUpdate(link.id, {
-        pausedRedirectUrl: pausedValue,
-        expiredRedirectUrl: expiredValue,
-      });
-      onToast("Fallback URLs saved", "success");
+      await updateFallbackUrls(token, link.lookup_code, paused, expired);
+      const patch = { pausedRedirectUrl: paused || null, expiredRedirectUrl: expired || null };
+      setPausedFallbackUrl(paused);
+      setExpiredFallbackUrl(expired);
+      setLocalLink((l) => ({ ...l, ...patch }));
+      onUpdate(link.id, patch);
+      onToast("Backup pages saved", "success");
     } catch (err) {
       onToast((err as Error).message, "error");
     } finally {
@@ -351,8 +308,8 @@ export function GovernanceDrawer({
       await deleteGovernedLink(token, localLink.lookup_code);
       onDelete(localLink.id);
       setIsDeleteModalOpen(false);
+      onToast(`Deleted ${shortText}`, "success");
       onClose();
-      onToast(`"${localLink.name}" deleted`, "success");
     } catch (err) {
       onToast((err as Error).message, "error");
     } finally {
@@ -360,52 +317,47 @@ export function GovernanceDrawer({
     }
   };
 
-  const handleCopyShortUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(localLink.short);
-      setCopiedShortUrl(true);
-      onToast("Link was copied into the clipboard", "success");
-      setTimeout(() => setCopiedShortUrl(false), 2000);
-    } catch {
-      onToast("Failed to copy link. Please try again.", "error");
-    }
-  };
-
-  // Generate a complementary QR for a link that has none, and propagate it to
-  // the parent so the table/cache pick it up immediately.
   const handleGenerateQr = async () => {
     setQrBusy(true);
     try {
-      const res = await createQrCode(token, {
-        qr_code: { lookup_code: localLink.lookup_code, title: localLink.name },
-      });
+      const res = await createQrCode(token, { qr_code: { lookup_code: localLink.lookup_code, title: localLink.name } });
       const imageUrl = res?.qr_code?.image_url;
-      if (!imageUrl) throw new Error("QR code response was empty");
+      if (!imageUrl) throw new Error("the QR code came back empty");
       setLocalLink((l) => ({ ...l, qrImageUrl: imageUrl }));
       onUpdate(localLink.id, { qrImageUrl: imageUrl });
-      onToast("QR code generated", "success");
+      onToast("QR code ready", "success");
     } catch (err) {
-      onToast(`Couldn't generate the QR code: ${(err as Error).message}`, "error");
+      onToast(`Couldn't make the QR code: ${(err as Error).message}`, "error");
     } finally {
       setQrBusy(false);
     }
   };
 
-  const p = capPct(localLink.clicks, localLink.cap);
-  const capClass =
-    p < 60 ? "gov-cap-low" : p < 85 ? "gov-cap-mid" : "gov-cap-high";
+  const capShare = localLink.cap ? Math.min(1, localLink.clicks / localLink.cap) : 0;
+  const stateChoices = localLink.state === "archived" ? [...STATE_CHOICES, "archived" as const] : STATE_CHOICES;
 
   return (
     <>
-      <GovernanceDeleteConfirmModal
-        isOpen={isDeleteModalOpen}
-        title="Delete Link"
-        description={`Delete "${localLink.name}"? This action cannot be undone.`}
-        confirmLabel="Delete Link"
-        isSubmitting={isDeleting}
-        onCancel={() => setIsDeleteModalOpen(false)}
-        onConfirm={handleDeleteLink}
-      />
+      <Modal
+        open={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        title="Delete this link?"
+        footer={
+          <>
+            <Btn variant="ghost" onClick={() => setIsDeleteModalOpen(false)}>
+              Keep
+            </Btn>
+            <Btn variant="danger" loading={isDeleting} onClick={() => void handleDeleteLink()}>
+              Delete
+            </Btn>
+          </>
+        }
+      >
+        <p className="text-[14px] leading-relaxed text-ink-2 dark:text-zinc-300">
+          {shortText} will stop working for everyone who has it, and its history goes with it. This can't be undone —
+          pausing keeps everything and can be undone any time.
+        </p>
+      </Modal>
 
       <AddRuleModal
         isOpen={addRuleOpen}
@@ -415,463 +367,313 @@ export function GovernanceDrawer({
         onSubmit={handleAddRule}
       />
 
-      {/* Overlay */}
-      <div
-        className="gov-drawer-overlay fixed inset-0 z-40"
-        onClick={onClose}
-      />
+      <div className="gov-drawer-overlay fixed inset-0 z-40" onClick={onClose} />
 
-      {/* Drawer panel */}
-      <div className="gov-drawer-enter fixed right-0 top-0 bottom-0 z-50 h-[100dvh] w-full max-w-[680px] transform-gpu will-change-transform flex flex-col bg-white dark:bg-neutral-900 border-l border-neutral-200 dark:border-white/[0.06] shadow-2xl">
-        {/* Header */}
-        <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-neutral-200 dark:border-white/[0.06] flex items-start justify-between gap-3 sm:gap-4 shrink-0">
-          <div className="min-w-0">
-            {editingName ? (
-              <div className="gov-title-edit-row">
-                <input
-                  className="gov-title-input"
-                  value={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      void handleNameSave();
-                    }
-                    if (e.key === "Escape") {
-                      setEditingName(false);
-                      setNameDraft(localLink.name);
-                    }
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={localLink.title || shortText}
+        className="tly-ui gov-drawer-enter fixed bottom-0 right-0 top-0 z-50 flex h-[100dvh] w-full max-w-[640px] transform-gpu flex-col bg-canvas font-sans text-ink shadow-2xl will-change-transform dark:bg-zinc-950 dark:text-zinc-100"
+      >
+        {/* What it is, and how to share it */}
+        <header className="shrink-0 border-b border-dashline px-5 pb-0 pt-5 dark:border-zinc-800 sm:px-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {editingName ? (
+                <form
+                  className="flex flex-wrap items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleNameSave();
                   }}
-                  placeholder="Link name"
-                  autoFocus
-                />
-                <div className="gov-title-edit-actions">
-                  <button
-                    disabled={saving}
-                    onClick={handleNameSave}
-                    className="gov-title-save-btn"
-                  >
-                    {saving ? "Saving" : "Save"}
-                  </button>
-                  <button
-                    onClick={() => {
-                      setEditingName(false);
-                      setNameDraft(localLink.name);
+                >
+                  <input
+                    className={cx(inputClass, "!w-auto min-w-0 flex-1 font-display text-[18px] font-bold")}
+                    value={nameDraft}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        setEditingName(false);
+                        setNameDraft(localLink.title ?? "");
+                      }
                     }}
-                    className="gov-title-cancel-btn"
+                    placeholder="Name it, e.g. Spring menu — Instagram"
+                    aria-label="Link name"
+                    autoFocus
+                  />
+                  <Btn type="submit" size="sm" loading={saving}>
+                    Save
+                  </Btn>
+                </form>
+              ) : (
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <h2 className="truncate font-display text-[22px] font-bold leading-tight tracking-[-0.02em]">
+                    {localLink.title || shortText}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingName(true);
+                      setNameDraft(localLink.title ?? "");
+                    }}
+                    className="shrink-0 rounded-full p-1.5 text-ink-3 transition hover:bg-ink/[0.06] hover:text-ink dark:text-zinc-400 dark:hover:bg-white/10"
+                    aria-label={localLink.title ? "Rename" : "Give it a name"}
+                    title={localLink.title ? "Rename" : "Give it a name"}
                   >
-                    Cancel
+                    <PenLine className="size-4" aria-hidden="true" />
                   </button>
                 </div>
+              )}
+
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[14.5px] font-semibold text-violetBrand dark:text-lilac">{shortText}</span>
+                <CopyButton text={localLink.short} label="Copy" variant="brand" size="sm" />
+                <a href={localLink.short} target="_blank" rel="noreferrer" className={buttonClass("soft", "sm")}>
+                  <ExternalLink className="size-3.5" aria-hidden="true" /> Open
+                </a>
+                <Pill tone={status.tone} dot>
+                  {status.label}
+                  {status.note ? ` · ${status.note}` : ""}
+                </Pill>
               </div>
-            ) : (
-              <div className="gov-title-display-row">
-                <h2 className="gov-title-display">{localLink.name}</h2>
-                <button
-                  onClick={() => {
-                    setEditingName(true);
-                    setNameDraft(localLink.name);
-                  }}
-                  className="gov-title-edit-trigger"
-                  aria-label="Edit link name"
-                  title="Edit link name"
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    className="h-3.5 w-3.5"
-                  >
-                    <path
-                      d="M13.958 3.542a1.5 1.5 0 1 1 2.121 2.121l-8.25 8.25-3.329.707.707-3.329 8.25-8.25Z"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M12.5 5l2.5 2.5"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </button>
-              </div>
-            )}
-            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-              <a
-                href={localLink.short}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                title="Open short link in new tab"
-                className="group inline-flex items-center gap-1.5 font-mono text-xs px-2.5 py-1 rounded-md bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/30 hover:border-violet-500/60 text-violet-600 dark:text-violet-300 hover:text-violet-700 dark:hover:text-violet-200 shadow-sm hover:shadow transition-all"
-              >
-                <span className="truncate max-w-[18rem] sm:max-w-none">
-                  {localLink.short}
-                </span>
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 12 12"
-                  className="h-3 w-3 shrink-0 opacity-60 group-hover:opacity-100 transition-opacity"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M4.5 2.5h5v5" />
-                  <path d="M9.5 2.5l-7 7" />
-                </svg>
-              </a>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="-mr-2 shrink-0 rounded-full p-2 text-ink-3 transition hover:bg-ink/[0.06] hover:text-ink dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <span className="sr-only">Close</span>
+              <X className="size-5" aria-hidden="true" />
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-neutral-400 hover:text-neutral-600 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors shrink-0"
-          >
-            ✕
-          </button>
-        </div>
 
-        <div className="px-4 sm:px-6 py-2.5 border-b border-neutral-200 dark:border-white/[0.06] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-          <button
-            onClick={handleCopyShortUrl}
-            className={`gov-copy-btn inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border ${copiedShortUrl ? "gov-copy-btn-burst" : ""}`}
-          >
-            {copiedShortUrl ? "Copied!" : "Copy Short URL"}
-          </button>
-          <button
-            onClick={() => setIsDeleteModalOpen(true)}
-            disabled={isDeleting}
-            className={`gov-delete-btn inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border ${isDeleting ? "gov-delete-btn-burst" : ""} disabled:opacity-60`}
-          >
-            Delete Link
-          </button>
-        </div>
-
-        {/* Tab strip */}
-        <div
-          className="px-4 sm:px-6 pt-3 border-b border-neutral-200 dark:border-white/[0.06] shrink-0"
-          role="tablist"
-          aria-label="Link details sections"
-        >
-          <div className="flex gap-1 overflow-x-auto -mb-px">
-            {TABS.map((t) => {
-              const Icon = t.Icon;
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  aria-label={t.label}
-                  onClick={() => setTab(t.id)}
-                  className={[
-                    "group relative inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial shrink-0 px-2 sm:px-4 py-2 text-[12.5px] font-medium rounded-t-md",
-                    "border-b-2 transition-all duration-150 cursor-pointer",
-                    active
-                      ? ""
-                      : "text-neutral-400 dark:text-neutral-500 border-transparent opacity-70 hover:opacity-100 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800/60",
-                  ].join(" ")}
-                  style={
-                    active
-                      ? {
-                          color: t.color,
-                          borderBottomColor: t.color,
-                          backgroundColor: t.tint,
-                        }
-                      : undefined
-                  }
-                  title={t.label}
-                >
-                  <Icon
-                    size={18}
-                    strokeWidth={active ? 2.5 : 2}
-                    aria-hidden
-                    style={active ? { color: t.color } : undefined}
-                    className={
-                      active
-                        ? "scale-110 sm:scale-100 transition-transform"
-                        : "text-neutral-400 group-hover:text-neutral-600 dark:group-hover:text-neutral-200"
-                    }
-                  />
-                  <span className="hidden sm:inline">{t.label}</span>
-                </button>
-              );
-            })}
+          <div className="-mb-px mt-4 flex gap-1 overflow-x-auto" role="tablist" aria-label="Link sections">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={cx(
+                  "shrink-0 border-b-2 px-3 pb-2.5 pt-1 text-[13.5px] font-medium transition",
+                  tab === t.id
+                    ? "border-ink text-ink dark:border-zinc-100 dark:text-zinc-100"
+                    : "border-transparent text-ink-3 hover:text-ink dark:text-zinc-400 dark:hover:text-zinc-100",
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
-        </div>
+        </header>
 
-        {/* Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
-          {/* ── Governance tab ── */}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
           {tab === "governance" && (
             <>
-              {/* State switcher */}
-              <SectionCard
-                title="Link State"
-                action={<GovernanceBadge state={localLink.state} />}
-              >
-                <div className="flex flex-wrap gap-2">
-                  {(
-                    Object.entries(STATE_CONFIG) as [
-                      LinkState,
-                      (typeof STATE_CONFIG)[LinkState],
-                    ][]
-                  ).map(([s, cfg]) => (
-                    <button
-                      key={s}
-                      disabled={saving}
-                      onClick={() => handleStateChange(s)}
-                      className={`gov-state-btn text-[12.5px] ${
-                        localLink.state === s
-                          ? "font-semibold"
-                          : "border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400 bg-neutral-50 dark:bg-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-500 hover:text-neutral-700 dark:hover:text-white"
-                      }`}
-                      style={
-                        localLink.state === s
-                          ? {
-                              borderColor: cfg.color,
-                              color: cfg.color,
-                              background: `${cfg.color}18`,
-                            }
-                          : undefined
-                      }
-                    >
-                      {cfg.emoji} {cfg.label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-xs text-neutral-400 mt-2">
-                  State changes apply instantly — no republishing needed.
-                </p>
-              </SectionCard>
-
-              {/* Destination URL */}
-              <SectionCard
-                title="Destination URL"
+              <Card
+                title="Where it goes"
+                hint={editingDest ? "Paste the new page and press Enter. People with the short link go there from their next click." : undefined}
                 action={
-                  <button
-                    onClick={() => setEditingDest((v) => !v)}
-                    className="text-xs px-2.5 py-1 rounded-md border border-neutral-300 dark:border-neutral-600 text-neutral-500 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
-                  >
-                    {editingDest ? "Cancel" : "Edit"}
-                  </button>
+                  !editingDest && (
+                    <Btn size="sm" variant="soft" onClick={() => setEditingDest(true)}>
+                      Change
+                    </Btn>
+                  )
                 }
               >
                 {editingDest ? (
-                  <div className="flex flex-col sm:flex-row gap-2">
+                  <form
+                    className="flex flex-col gap-2 sm:flex-row"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleDestSave();
+                    }}
+                  >
                     <input
-                      className="gov-field-input flex-1"
+                      className={cx(inputClass, "flex-1 font-mono text-[13px]")}
                       value={dest}
                       onChange={(e) => setDest(e.target.value)}
-                      placeholder="https://…"
+                      onFocus={(e) => e.currentTarget.select()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          setEditingDest(false);
+                          setDest(localLink.dest);
+                        }
+                      }}
+                      aria-label="New page address"
+                      placeholder="example.com/new-page"
+                      autoFocus
                     />
-                    <button
-                      disabled={saving}
-                      onClick={handleDestSave}
-                      className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium transition-colors disabled:opacity-50"
-                    >
-                      {saving ? "…" : "Save"}
-                    </button>
-                  </div>
+                    <div className="flex gap-2">
+                      <Btn type="submit" loading={saving}>
+                        Save
+                      </Btn>
+                      <Btn
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingDest(false);
+                          setDest(localLink.dest);
+                        }}
+                      >
+                        Cancel
+                      </Btn>
+                    </div>
+                  </form>
                 ) : (
                   <a
                     href={localLink.dest}
                     target="_blank"
                     rel="noreferrer"
-                    title={`Open ${localLink.dest} in a new tab`}
-                    className="group inline-flex items-start gap-1.5 font-mono text-[12.5px] text-violet-500 dark:text-violet-400 hover:text-violet-600 dark:hover:text-violet-300 hover:underline break-all leading-relaxed"
+                    className="break-all font-mono text-[13px] leading-relaxed text-ink-2 underline-offset-2 hover:text-ink hover:underline dark:text-zinc-300"
                   >
-                    <span className="min-w-0 break-all">{localLink.dest}</span>
-                    <span
-                      aria-hidden
-                      className="shrink-0 mt-0.5 text-neutral-400 group-hover:text-violet-500 dark:group-hover:text-violet-300 transition-colors"
-                    >
-                      ↗
-                    </span>
+                    {localLink.dest} ↗
                   </a>
                 )}
-                <p className="text-xs text-neutral-400 mt-2">
-                  All existing short links instantly point to the new
-                  destination.
-                </p>
-              </SectionCard>
+              </Card>
 
-              {/* Complementary QR code */}
-              <SectionCard title="QR Code">
-                {localLink.qrImageUrl ? (
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div className="flex items-start sm:items-center gap-3 min-w-0">
-                      <img
-                        src={localLink.qrImageUrl}
-                        alt={`${localLink.name} QR code`}
-                        className="h-24 w-24 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white"
-                        style={{ imageRendering: "crisp-edges" }}
-                      />
-                      <div className="min-w-0">
-                        <p className="text-xs text-neutral-400 font-mono">
-                          Linked complementary QR
-                        </p>
-                        <p className="text-xs text-neutral-500 dark:text-neutral-300 mt-1">
-                          Use this code for offline scans to this same link.
-                        </p>
-                      </div>
-                    </div>
-                    <a
-                      href={localLink.qrImageUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs px-2.5 py-1.5 rounded-md border border-neutral-300 dark:border-neutral-600 text-neutral-500 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors self-start sm:self-auto"
-                    >
-                      Open
-                    </a>
-                  </div>
-                ) : (
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <p className="text-xs text-neutral-400">
-                      No complementary QR code yet — generate one for offline
-                      scans to this link.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleGenerateQr}
-                      disabled={qrBusy}
-                      className="text-xs px-3 py-1.5 rounded-md bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 hover:opacity-90 transition disabled:opacity-50 self-start sm:self-auto whitespace-nowrap"
-                    >
-                      {qrBusy ? "Generating…" : "Generate QR code"}
-                    </button>
-                  </div>
-                )}
-              </SectionCard>
-
-              {/* Click cap progress */}
-              {localLink.cap && (
-                <SectionCard title="Click Cap">
-                  <div>
-                    <div className="flex justify-between items-end mb-2">
-                      <span className="text-2xl font-bold text-neutral-900 dark:text-white">
-                        {localLink.clicks.toLocaleString()}
-                      </span>
-                      <span className="text-xs text-neutral-400">
-                        / {localLink.cap.toLocaleString()} cap
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${capClass}`}
-                        style={{ width: `${p}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between mt-1.5 text-[11px] font-mono text-neutral-400">
-                      <span>0</span>
-                      <span>{p.toFixed(0)}% used</span>
-                      <span>{localLink.cap.toLocaleString()}</span>
-                    </div>
-                  </div>
-                </SectionCard>
-              )}
-
-              {/* Campaign assignment */}
-              <SectionCard
-                title="Campaign"
-                action={
-                  localLink.campaign ? (
-                    <span
-                      className="text-xs px-2 py-0.5 rounded font-medium"
-                      style={{
-                        background: localLink.linkCampaignColor
-                          ? `${localLink.linkCampaignColor}20`
-                          : undefined,
-                        borderWidth: 1,
-                        borderStyle: "solid",
-                        borderColor: localLink.linkCampaignColor
-                          ? `${localLink.linkCampaignColor}50`
-                          : undefined,
-                        color: localLink.linkCampaignColor ?? undefined,
-                      }}
-                    >
-                      {localLink.campaign}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-neutral-400">Unassigned</span>
-                  )
-                }
-              >
-                <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+              {liveDomains.length > 0 && (
+                <Card title="Domain" hint="The address people get. Both keep working — switch any time.">
                   <select
-                    disabled={assigningCampaign}
-                    value={localLink.linkCampaignId ?? ""}
-                    onChange={(e) =>
-                      handleAssignCampaign(
-                        e.target.value === "" ? null : Number(e.target.value),
-                      )
-                    }
-                    className="gov-field-input flex-1 text-xs"
+                    disabled={switchingDomain}
+                    value={localLink.customDomainId != null && liveDomains.some((d) => d.id === localLink.customDomainId) ? localLink.customDomainId : ""}
+                    onChange={(e) => void handleDomain(e.target.value)}
+                    className={cx(inputClass, "font-mono text-[13.5px]")}
+                    aria-label="Domain"
                   >
-                    <option value="">— Unassigned —</option>
-                    {campaigns.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
+                    {liveDomains.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.hostname}/{localLink.lookup_code}
                       </option>
                     ))}
+                    <option value="">thin.ly/{localLink.lookup_code}</option>
                   </select>
-                  {assigningCampaign && (
-                    <span className="text-xs text-neutral-400 shrink-0 self-start sm:self-auto">
-                      Saving…
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-neutral-400 mt-2">
-                  Assign this link to a campaign to group and govern it
-                  together.
-                </p>
-              </SectionCard>
+                </Card>
+              )}
 
-              {/* Fallback URLs */}
-              <SectionCard title="Fallback URLs">
-                <div className="flex flex-col gap-3">
-                  <FieldRow label="When Paused →">
+              <Card title="QR code" refEl={qrRef} highlight={focus === "qr"}>
+                {localLink.qrImageUrl ? (
+                  <div className="flex flex-wrap items-center gap-4">
+                    <img
+                      src={localLink.qrImageUrl}
+                      alt={`QR code for ${shortText}`}
+                      className="size-28 rounded-xl bg-white p-1.5 ring-1 ring-ink/10"
+                      style={{ imageRendering: "crisp-edges" }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] leading-relaxed text-ink-2 dark:text-zinc-300">
+                        Print it on a flyer, a menu or a shop window. Scans count as clicks on this link.
+                      </p>
+                      <a href={localLink.qrImageUrl} target="_blank" rel="noreferrer" className={cx(buttonClass("soft", "sm"), "mt-2")}>
+                        <ExternalLink className="size-3.5" aria-hidden="true" /> Open full size
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-[13px] text-ink-3 dark:text-zinc-400">No QR code yet — make one for posters, menus and packaging.</p>
+                    <Btn size="sm" onClick={() => void handleGenerateQr()} loading={qrBusy}>
+                      Make a QR code
+                    </Btn>
+                  </div>
+                )}
+              </Card>
+
+              <Card title="Status" hint="Changes apply on the next click — nothing to republish.">
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Status">
+                  {stateChoices.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      role="radio"
+                      aria-checked={localLink.state === s}
+                      disabled={saving}
+                      onClick={() => void handleStateChange(s)}
+                      className={cx(
+                        "rounded-full px-3.5 py-1.5 text-[13px] font-medium transition disabled:opacity-60",
+                        localLink.state === s
+                          ? "bg-ink text-canvas-2 dark:bg-zinc-100 dark:text-zinc-900"
+                          : "bg-ink/[0.05] text-ink-2 hover:bg-ink/[0.09] dark:bg-white/10 dark:text-zinc-300",
+                      )}
+                    >
+                      {STATE_CONFIG[s].label}
+                    </button>
+                  ))}
+                </div>
+              </Card>
+
+              <Card title="Campaign" hint="Links in a campaign are reported, paused and resumed together.">
+                <select
+                  disabled={assigningCampaign}
+                  value={campaigns.some((c) => c.id === localLink.linkCampaignId && !c.isDefault) ? (localLink.linkCampaignId ?? "") : ""}
+                  onChange={(e) => void handleAssignCampaign(e.target.value === "" ? null : Number(e.target.value))}
+                  className={cx(inputClass, "text-[13.5px]")}
+                  aria-label="Campaign"
+                >
+                  <option value="">No campaign</option>
+                  {campaigns.filter((c) => !c.isDefault).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </Card>
+
+              <Card title="Backup pages" hint="Where people go while the link is paused or after it ends — instead of “link not found”.">
+                <form
+                  className="flex flex-col gap-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleSaveFallbacks();
+                  }}
+                >
+                  <label className="block">
+                    <span className="mb-1 block text-[12.5px] font-medium text-ink-2 dark:text-zinc-300">While paused</span>
                     <input
-                      className="gov-field-input"
+                      className={cx(inputClass, "font-mono text-[13px]")}
                       value={pausedFallbackUrl}
                       onChange={(e) => setPausedFallbackUrl(e.target.value)}
-                      placeholder="https://your-fallback-for-paused.com"
+                      placeholder="example.com/back-soon"
                     />
-                  </FieldRow>
-                  <FieldRow label="When Expired →">
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[12.5px] font-medium text-ink-2 dark:text-zinc-300">After it ends</span>
                     <input
-                      className="gov-field-input"
+                      className={cx(inputClass, "font-mono text-[13px]")}
                       value={expiredFallbackUrl}
                       onChange={(e) => setExpiredFallbackUrl(e.target.value)}
-                      placeholder="https://your-fallback-for-expired.com"
+                      placeholder="example.com/whats-new"
                     />
-                  </FieldRow>
-                  <button
-                    onClick={handleSaveFallbacks}
-                    disabled={saving}
-                    className="self-start text-xs px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-600 text-neutral-500 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
-                  >
-                    {saving ? "Saving..." : "Save Fallbacks"}
-                  </button>
-                </div>
-              </SectionCard>
+                  </label>
+                  <Btn type="submit" size="sm" variant="soft" loading={saving} className="self-start">
+                    Save backup pages
+                  </Btn>
+                </form>
+              </Card>
+
+              {localLink.cap && (
+                <Card title="Click limit">
+                  <div className="flex items-baseline justify-between text-[13px]">
+                    <span className="font-display text-[22px] font-bold">{localLink.clicks.toLocaleString("en-US")}</span>
+                    <span className="text-ink-3 dark:text-zinc-400">of {localLink.cap.toLocaleString("en-US")} clicks</span>
+                  </div>
+                  <Meter className="mt-2" value={capShare} tone={capShare >= 0.85 ? "coral" : capShare >= 0.6 ? "sun" : "mint"} label="Click limit used" />
+                  <p className="mt-2 text-[12.5px] text-ink-3 dark:text-zinc-400">Change the limit in Schedule.</p>
+                </Card>
+              )}
+
+              <div className="flex justify-end pt-1">
+                <Btn variant="danger" size="sm" onClick={() => setIsDeleteModalOpen(true)}>
+                  Delete this link
+                </Btn>
+              </div>
             </>
           )}
 
-          {/* ── Routing tab ── */}
           {tab === "routing" && (
-            <RoutingRulesPanel
-              rules={rules}
-              loading={rulesLoading}
-              onDeleteRule={handleDeleteRule}
-              onAddRule={() => setAddRuleOpen(true)}
-            />
+            <RoutingRulesPanel rules={rules} loading={rulesLoading} onDeleteRule={handleDeleteRule} onAddRule={() => setAddRuleOpen(true)} />
           )}
 
-          {/* ── Schedule tab ── */}
           {tab === "schedule" && (
             <SchedulePanel
               link={localLink}
@@ -883,22 +685,13 @@ export function GovernanceDrawer({
             />
           )}
 
-          {/* ── Audit tab ── */}
           {tab === "audit" && (
-            <AuditLogPanel
-              events={auditEvents}
-              loading={auditLoading}
-              onExport={() => onToast("Audit log exported to CSV", "success")}
-            />
+            <AuditLogPanel events={auditEvents} loading={auditLoading} onExport={() => onToast("History exported to CSV", "success")} />
           )}
 
-          {/* ── Analytics tab — always mounted to preserve state across tab switches ── */}
+          {/* Clicks: always mounted so its period and data survive tab switches */}
           <div style={{ display: tab === "analytics" ? "block" : "none" }}>
-            <GovernanceLinkAnalyticsPanel
-              lookupCode={link.lookup_code}
-              token={token}
-              onToast={onToast}
-            />
+            <GovernanceLinkAnalyticsPanel lookupCode={link.lookup_code} token={token} onToast={onToast} />
           </div>
         </div>
       </div>
@@ -906,43 +699,37 @@ export function GovernanceDrawer({
   );
 }
 
-// ── Local layout helpers ───────────────────────────────────────────────────────
-
-function SectionCard({
+function Card({
   title,
+  hint,
   action,
   children,
+  refEl,
+  highlight = false,
 }: {
   title: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
+  hint?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  refEl?: React.Ref<HTMLElement>;
+  highlight?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-neutral-200 dark:border-white/[0.06] bg-white dark:bg-neutral-900">
-      <div className="px-4 py-2.5 border-b border-neutral-200 dark:border-white/[0.06] bg-neutral-50 dark:bg-neutral-800/40 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-neutral-400 font-mono">
-          {title}
-        </span>
+    <section
+      ref={refEl}
+      className={cx(
+        "rounded-2xl bg-canvas-2 p-4 shadow-bento-sm dark:bg-zinc-900 sm:p-5",
+        highlight && "ring-2 ring-violetBrand",
+      )}
+    >
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-display text-[16px] font-bold tracking-[-0.01em]">{title}</h3>
+          {hint && <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-3 dark:text-zinc-400">{hint}</p>}
+        </div>
         {action}
       </div>
-      <div className="p-4">{children}</div>
-    </div>
-  );
-}
-
-function FieldRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-[11px] font-medium uppercase tracking-[0.05em] text-neutral-400">
-        {label}
-      </label>
       {children}
-    </div>
+    </section>
   );
 }

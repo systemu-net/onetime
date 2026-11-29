@@ -29,7 +29,13 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
     >
       {children}
       {notifications.map((notification) => (
-        <Notification key={notification.id} text={notification.message} autoDismiss={true} dismissTimeout={3000} />
+        <Notification
+          key={notification.id}
+          text={notification.message}
+          type={notification.type}
+          autoDismiss={true}
+          dismissTimeout={notification.type === "error" ? 6000 : 3000}
+        />
       ))}
     </NotificationContext.Provider>
   );

@@ -1,0 +1,204 @@
+/* Phase 4 on the creator page (CREATOR_PAGES.md §1): follow, like, save,
+   comments and replies, the bell's list, and the one-line notice. Built from
+   the page's own tokens (profile.css), so it takes the page's colour. */
+
+/* ── Follow ─────────────────────────────────────────────────────────────── */
+.tlp-follow .tlp-follow-off { display: none; }
+@media (hover: hover) {
+  .tlp-follow.is-on:hover .tlp-follow-on { display: none; }
+  .tlp-follow.is-on:hover .tlp-follow-off { display: inline; }
+  .tlp-follow.is-on:hover { color: var(--coral-d, #c2255c); }
+}
+.tlp-viewer-follow { margin-left: auto; padding-left: 8px; }
+.tlp-follow-link {
+  appearance: none; border: 0; background: none; cursor: pointer; padding: 6px 2px;
+  font: 700 13.5px/1 var(--font-sans); color: var(--accent-d, var(--violet-500));
+}
+.tlp-follow-link.is-on { color: var(--ink-3); font-weight: 600; }
+.tlp-follow-link:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 2px; border-radius: 6px; }
+.tlp-viewer-who-link { display: block; color: inherit; text-decoration: none; }
+.tlp-viewer-who-link:hover b { text-decoration: underline; }
+
+/* ── The post's buttons: like · comment · share · QR … save ─────────────── */
+.tlp-viewer-media { position: relative; }
+.tlp-act-row { display: flex; align-items: center; gap: 2px; margin: -6px -8px 0; }
+.tlp-act {
+  appearance: none; border: 0; background: none; cursor: pointer;
+  width: 42px; height: 42px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink-1); transition: transform 0.12s var(--ease-out), background var(--dur-base);
+}
+.tlp-act:hover { background: rgba(15, 15, 23, 0.05); }
+.tlp-act:active { transform: scale(0.88); }
+.tlp-act:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 1px; }
+.tlp-act--end { margin-left: auto; }
+.tlp-act--like[aria-pressed="true"] { color: #e0245e; animation: tlp-like-pop 0.32s var(--ease-out); }
+@keyframes tlp-like-pop { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.tlp-likes { margin: -2px 0 0; font-size: 14px; font-weight: 700; color: var(--ink-1); }
+.tlp-comments-open {
+  appearance: none; border: 0; background: none; cursor: pointer; padding: 0; text-align: left;
+  font: 400 14px/1.4 var(--font-sans); color: var(--ink-3);
+}
+.tlp-comments-open:hover { color: var(--ink-1); }
+
+/* A double-tap's heart over the photo. */
+.tlp-heart-burst {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.35));
+  animation: tlp-heart-burst 0.9s var(--ease-out) forwards;
+}
+@keyframes tlp-heart-burst {
+  0% { opacity: 0; transform: scale(0.3); }
+  18% { opacity: 1; transform: scale(1.12); }
+  32% { transform: scale(0.96); }
+  45% { transform: scale(1); opacity: 1; }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+/* ── Comments ───────────────────────────────────────────────────────────── */
+.tlp-viewer-body .tlp-comments { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-1); }
+.tlp-comments-note { margin: 4px 0; font-size: 13.5px; color: var(--ink-3); }
+.tlp-linkish { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: var(--ink-1); text-decoration: underline; }
+.tlp-comments-skel { display: grid; gap: 10px; }
+.tlp-comments-skel span { display: block; height: 34px; border-radius: 10px; background: linear-gradient(90deg, var(--canvas-1), rgba(15, 15, 23, 0.06), var(--canvas-1)); background-size: 200% 100%; animation: tlp-social-shimmer 1.2s linear infinite; }
+@keyframes tlp-social-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.tlp-comment-list, .tlp-reply-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.tlp-reply-list { margin-top: 12px; }
+.tlp-comment { border-radius: 12px; transition: background 1.6s ease; }
+.tlp-comment--marked > .tlp-comment-row { background: color-mix(in srgb, var(--accent, #7c5cff) 14%, transparent); border-radius: 12px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent, #7c5cff) 14%, transparent); }
+.tlp-comment-row { display: flex; gap: 10px; align-items: flex-start; }
+.tlp-comment-main { min-width: 0; flex: 1; }
+.tlp-comment-text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-1); white-space: pre-wrap; overflow-wrap: anywhere; }
+.tlp-comment-text a { color: var(--accent-d); text-decoration: none; font-weight: 500; }
+.tlp-comment-text a:hover { text-decoration: underline; }
+.tlp-comment-name { font-weight: 700; color: var(--ink-1); margin-right: 4px; text-decoration: none; }
+a.tlp-comment-name:hover { text-decoration: underline; }
+.tlp-comment-tick { display: inline; vertical-align: -2px; margin-right: 4px; color: var(--violet-500); }
+.tlp-comment-badge {
+  display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: var(--radius-pill);
+  background: rgba(15, 15, 23, 0.07); font-size: 11px; font-weight: 600; line-height: 1.6; vertical-align: 1px; color: var(--ink-2);
+}
+.tlp-comment-meta { display: flex; align-items: center; gap: 12px; margin-top: 4px; font-size: 12.5px; color: var(--ink-3); }
+.tlp-comment-meta button { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; font: 600 12.5px/1 var(--font-sans); color: var(--ink-3); }
+.tlp-comment-meta button:hover { color: var(--ink-1); }
+.tlp-comment-meta button:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 2px; border-radius: 4px; }
+.tlp-comment-more { display: inline-flex; align-items: center; height: 20px; }
+.tlp-replies { margin: 8px 0 0 42px; }
+.tlp-replies-toggle {
+  appearance: none; border: 0; background: none; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 10px;
+  font: 600 12.5px/1 var(--font-sans); color: var(--ink-3);
+}
+.tlp-replies-toggle:hover { color: var(--ink-1); }
+.tlp-replies-line { display: inline-block; width: 22px; border-top: 1px solid var(--ink-4); }
+.tlp-comments-more {
+  appearance: none; border: 0; background: none; cursor: pointer; padding: 6px 0;
+  font: 600 13px/1 var(--font-sans); color: var(--ink-2);
+}
+.tlp-comments-more:hover { color: var(--ink-1); }
+.tlp-comments-more:disabled { opacity: 0.6; cursor: default; }
+.tlp-comments-rule { margin: 0; font-size: 13.5px; color: var(--ink-3); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* The comment box. In the desktop panel it spans the foot's edge. */
+.tlp-composer { display: grid; gap: 6px; }
+.tlp-viewer-foot .tlp-composer { margin: 2px -16px -16px; padding: 10px 16px 12px; border-top: 1px solid var(--line-1); }
+.tlp-replying { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--ink-3); }
+.tlp-replying button { appearance: none; border: 0; background: rgba(15, 15, 23, 0.06); cursor: pointer; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-2); }
+.tlp-composer-row { display: flex; align-items: flex-end; gap: 10px; }
+.tlp-composer textarea {
+  flex: 1; min-width: 0; resize: none; max-height: 120px; padding: 9px 0; border: 0; outline: 0; background: transparent;
+  font: 400 14.5px/1.4 var(--font-sans); color: var(--ink-1);
+}
+.tlp-composer textarea::placeholder { color: var(--ink-4); }
+.tlp-composer-send {
+  appearance: none; border: 0; background: none; cursor: pointer; padding: 9px 2px;
+  font: 700 14px/1 var(--font-sans); color: var(--accent-d, var(--violet-500));
+}
+.tlp-composer-send:disabled { opacity: 0.4; cursor: default; }
+.tlp-composer-count { font-size: 11.5px; color: var(--ink-3); text-align: right; }
+.tlp-composer-error { margin: 0; font-size: 12.5px; color: var(--coral-d, #c2255c); }
+
+/* The phone's comments sheet: the list scrolls, the box stays at the bottom. */
+.tlp-csheet { display: grid; gap: 12px; padding: 0 4px; }
+.tlp-csheet-composer {
+  position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); z-index: 1;
+  margin: 0 -16px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--canvas-1); border-top: 1px solid var(--line-1);
+}
+
+/* Hidden words: what's waiting for the creator's review. */
+.tlp-held-line {
+  appearance: none; border: 0; cursor: pointer; width: 100%;
+  display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 9px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--accent, #7c5cff) 12%, transparent); color: var(--ink-1);
+  font: 500 13px/1.3 var(--font-sans); text-align: left;
+}
+.tlp-held-line b { margin-left: auto; font-weight: 700; color: var(--accent-d, var(--violet-500)); }
+.tlp-held-line:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 2px; }
+.tlp-held-list { list-style: none; margin: 0; padding: 0 4px; display: grid; gap: 16px; }
+.tlp-held .tlp-comment-row { align-items: flex-start; }
+.tlp-held-why { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-3); }
+.tlp-held-why a { display: inline; color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; }
+.tlp-held-actions { display: flex; gap: 8px; margin-top: 8px; }
+.tlp-held-thumb { width: 44px; height: 55px; flex: 0 0 auto; border-radius: 8px; object-fit: cover; background: var(--canvas-1); }
+
+/* Menus inside the post viewer (z 80) have to sit over it. */
+.tlp-menu--top { z-index: 96; }
+
+/* ── Tiles: likes and comments on hover ─────────────────────────────────── */
+.tlp-tile-counts {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; gap: 18px;
+  color: #fff; font: 700 15px/1 var(--font-sans); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+  opacity: 0; transition: opacity var(--dur-base);
+}
+.tlp-tile-counts span { display: inline-flex; align-items: center; gap: 6px; }
+@media (hover: hover) {
+  .tlp-tile:hover .tlp-tile-counts, .tlp-tile:focus-visible .tlp-tile-counts { opacity: 1; }
+  .tlp-tile:has(.tlp-tile-counts):hover::after { background: rgba(15, 15, 23, 0.32); }
+}
+
+/* ── A person's corner: the following feed, one post a card ────────────── */
+.tlp-feed { display: grid; gap: 18px; }
+.tlp-feed .tlp-viewer-panel {
+  display: block; width: 100%; max-height: none; border-radius: 18px;
+  border: 1px solid var(--line-1); box-shadow: var(--shadow-bento-sm);
+}
+.tlp-feed .tlp-viewer-media { background: var(--canvas-1); }
+.tlp-feed .tlp-viewer-side { border-left: 0; }
+.tlp-feed .tlp-viewer-head { border-bottom: 0; }
+.tlp-feed .tlp-viewer-body { overflow: visible; padding-top: 2px; }
+.tlp-feed .tlp-viewer-foot { border-top: 0; padding-top: 0; }
+.tlp-feed .tlp-carousel-arrow { display: inline-flex; }
+.tlp-saved-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.tlp-saved-grid .tlp-tile { border-radius: 6px; }
+
+/* ── People (followers) ─────────────────────────────────────────────────── */
+.tlp-people { list-style: none; margin: 0; padding: 0 4px; display: grid; gap: 12px; }
+.tlp-person { display: flex; align-items: center; gap: 12px; }
+.tlp-person-who { min-width: 0; flex: 1; line-height: 1.3; }
+.tlp-person-who b { display: block; font-size: 14px; color: var(--ink-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tlp-person-who a { display: block; color: inherit; text-decoration: none; }
+.tlp-person-who a:hover b { text-decoration: underline; }
+.tlp-person-who > span { display: block; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Posts · Followers · Links · Clicks: onto two lines on the smallest phones. */
+.tlp-stats { flex-wrap: wrap; row-gap: 14px; }
+.tlp-stat--button { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+.tlp-stat--button:hover i { color: var(--ink-1); }
+.tlp-stat--button:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 4px; border-radius: 6px; }
+
+/* ── The one-line notice ────────────────────────────────────────────────── */
+.tlp-toast-wrap { position: fixed; left: 0; right: 0; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 120; display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
+.tlp-toast {
+  max-width: min(520px, 100%); padding: 11px 18px; border-radius: var(--radius-pill, 999px);
+  background: #15151b; color: #fff; font: 500 14px/1.35 var(--font-sans, system-ui);
+  box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.45); animation: tlp-toast-in 0.2s var(--ease-out, ease-out);
+}
+@keyframes tlp-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tlp-act--like[aria-pressed="true"], .tlp-toast, .tlp-comments-skel span { animation: none; }
+  .tlp-heart-burst { animation: tlp-heart-fade 0.6s ease forwards; }
+}
+@keyframes tlp-heart-fade { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }

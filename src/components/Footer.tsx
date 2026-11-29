@@ -23,7 +23,8 @@ const Footer = () => {
               thin.ly
             </h4>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Simple, powerful URL shortening
+              A personal page that pays you. Your links, posts and photos in one place, with tips and memberships
+              paid straight to you.
             </p>
           </div>
 

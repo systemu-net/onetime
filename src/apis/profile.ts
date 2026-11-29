@@ -26,6 +26,10 @@ export type ProfileUpdate = Partial<{
   socials: ProfileSocials;
   social_order: string[];
   privacy: Partial<ProfilePrivacy>;
+  /** The whole list, replaced (phase 4). */
+  hidden_words: string[];
+  /** Hold comments with common offensive words too (on unless switched off). */
+  hide_offensive_comments: boolean;
 }>;
 
 // One curation item sent to PATCH /profile/links.
@@ -59,20 +63,24 @@ export const updateProfile = async (token: string, patch: ProfileUpdate): Promis
   return (await res.json()) as Profile;
 };
 
-export const publishProfile = async (token: string): Promise<Profile> => {
-  const res = await fetch(`${API_URL}/api/v1/profile/publish`, {
-    method: "POST",
-    headers: authHeaders(token),
-  });
-  if (!res.ok) throw new Error("Failed to publish profile");
-  return (await res.json()) as Profile;
-};
-
 export const checkHandle = async (token: string, handle: string): Promise<HandleCheck> => {
   const res = await fetch(
     `${API_URL}/api/v1/handles/check?handle=${encodeURIComponent(handle)}`,
     { headers: authHeaders(token) },
   );
+  if (!res.ok) throw new Error("Failed to check handle");
+  return (await res.json()) as HandleCheck;
+};
+
+// The same check for someone without an account yet (the homepage's "claim
+// your page" box, the register page). Sent without a token or cookies on
+// purpose, so it answers as it would for any visitor. Throws "throttled" when
+// the server asks to wait a minute.
+export const checkHandleAvailability = async (handle: string): Promise<HandleCheck> => {
+  const res = await fetch(`${API_URL}/api/v1/handles/check?handle=${encodeURIComponent(handle)}`, {
+    credentials: "omit",
+  });
+  if (res.status === 429) throw new Error("throttled");
   if (!res.ok) throw new Error("Failed to check handle");
   return (await res.json()) as HandleCheck;
 };
@@ -92,7 +100,10 @@ export const updateProfileLinks = async (
     headers: authHeaders(token),
     body: JSON.stringify({ links }),
   });
-  if (!res.ok) throw new Error("Failed to save links");
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error((data.errors || [data.error || "Your links didn't save. Try again."]).join(", "));
+  }
   return (await res.json()) as ProfileLinksResponse;
 };
 

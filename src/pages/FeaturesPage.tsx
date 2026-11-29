@@ -1,16 +1,17 @@
-import Boost from '../components/Boost'
 import Features from '../components/Features'
 import Footer from '../components/Footer'
-import Header from '../components/Header'
+import CtaBand from '../components/landing/CtaBand'
+import LandingNav from '../components/landing/LandingNav'
 
+// The features page, in the home page's look (the canvas and its fonts).
 const FeaturesPage = () => {
   return (
-    <>
-      <Header />
+    <div className="tly-ui min-h-svh bg-canvas font-sans text-ink dark:bg-zinc-950 dark:text-zinc-100">
+      <LandingNav />
       <Features />
-      <Boost />
+      <CtaBand />
       <Footer />
-    </>
+    </div>
   )
 }
 
