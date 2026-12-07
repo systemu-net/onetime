@@ -12,7 +12,7 @@
  * its owner's edit controls; this file only lays the page out. Sizes follow
  * container queries.
  */
-import { API_URL } from "@/apis/config";
+import { API_URL, SHORT_URL } from "@/apis/config";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useStickyColumn } from "@/hooks/useStickyColumn";
 import { PLANS_ROUTE } from "@/routes";
@@ -225,7 +225,7 @@ export default function PublicProfile({
     .map((key) => [key, profile.socials?.[key]] as const)
     .filter(([, v]) => typeof v === "string" && v.trim().length > 0) as [string, string][];
 
-  const shareUrl = `https://thin.ly/@${profile.handle}`;
+  const shareUrl = `${SHORT_URL}/@${profile.handle}`;
   const onShare = () => {
     if (navigator.share) {
       navigator.share({ title: name, url: shareUrl }).catch(() => {});
