@@ -58,11 +58,17 @@ describe("support and membership", () => {
     assert.equal(s.barLabel, "Join");
   });
 
-  test("the owner gets prompts to set up what's missing", () => {
+  test("the owner gets prompts to set up what's missing, and no bottom bar (the $ at the top opens them)", () => {
     const s = sections({ mode: "owner", support: { live: false, wallCount: 0 }, members: { enabled: true, tiersCount: 0, isMember: false } });
     assert.equal(s.support, "placeholder");
     assert.equal(s.members, "owner-empty");
-    assert.equal(s.barLabel, "Set up support · Membership");
+    assert.equal(s.barLabel, null);
+    assert.equal(sections({ mode: "owner" }).barLabel, null);
+  });
+
+  test("the owner's preview keeps the visitors' bar", () => {
+    assert.equal(sections({ mode: "preview" }).barLabel, "☕ Support · Join");
+    assert.equal(sections({ mode: "preview", support: { live: false, wallCount: 0 } }).barLabel, "Join");
   });
 
   test("members never see Join again, and no tiers means no membership section", () => {

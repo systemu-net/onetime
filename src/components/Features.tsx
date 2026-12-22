@@ -12,6 +12,7 @@ import { type Switches, useSwitches } from "@/components/landing/switches";
 import { SUPPORT_FEES } from "@/components/pricing/plans";
 import { PLANS_ROUTE } from "@/routes";
 import {
+  BarChart3,
   Bot,
   Camera,
   ChartLine,
@@ -21,7 +22,6 @@ import {
   Crown,
   Gauge,
   Heart,
-  House,
   Images,
   Link2,
   ListChecks,
@@ -293,9 +293,9 @@ function sections(on: Switches, extensionUrl: string | null): Section[] {
           lines: [`Views, link clicks${on.support ? ", supporters and money" : ""} for every post`],
         },
         {
-          icon: House,
+          icon: BarChart3,
           tone: "bg-mint-3",
-          title: "Home",
+          title: "Statistics",
           lines: ["Today's plan, your numbers at a glance and your best links, in one screen"],
         },
       ],

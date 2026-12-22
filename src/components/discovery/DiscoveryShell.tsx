@@ -56,7 +56,7 @@ export default function DiscoveryShell({
             <>
               <NotificationsBell token={token} tone="light" />
               <Link to={isFan ? FAN_HOME_ROUTE : DASHBOARD_ROUTE} className="tlp-link-muted">
-                {isFan ? "Following" : "Dashboard"}
+                {isFan ? "Following" : "Your page"}
               </Link>
             </>
           ) : (

@@ -1,13 +1,15 @@
 // The app shell: the left navigation and the page.
 //
 // The navigation is grouped by job and shows about seven things at a glance —
-// Home and your own page first, then what you earn, then the ways to grow,
-// and a Settings group that stays folded until you need it. Fewer, clearer
-// choices beat a flat list of everything: people scan a menu, they don't
-// memorise it, and grouping is what makes the scan short. The personal page
-// leads (owner, 2026-11-28): campaigns and links are there to grow it.
+// Home (your own page) and Statistics first, then what you earn, then the
+// ways to grow, and a Settings group that stays folded until you need it.
+// Fewer, clearer choices beat a flat list of everything: people scan a menu,
+// they don't memorise it, and grouping is what makes the scan short. The
+// personal page leads (owner, 2026-11-28): campaigns and links are there to
+// grow it, and since 2026-12-21 it is Home itself.
 //
-// The same component draws the desktop sidebar and the phone drawer.
+// The same component draws the desktop sidebar and the phone drawer, which
+// is also the menu on your own page (NavDrawer, OwnerBar).
 
 import {
     Dialog,
@@ -26,6 +28,7 @@ import {
     BanknotesIcon,
     BoltIcon,
     BookmarkIcon,
+    ChartBarIcon,
     ChevronDownIcon,
     CodeBracketIcon,
     Cog6ToothIcon,
@@ -37,7 +40,6 @@ import {
     LinkIcon,
     MegaphoneIcon,
     PencilSquareIcon,
-    PhotoIcon,
     PlusIcon,
     PresentationChartLineIcon,
     FlagIcon,
@@ -45,10 +47,10 @@ import {
     UserGroupIcon,
     XMarkIcon,
 } from "@heroicons/react/24/outline";
-import { type ComponentType, type SVGProps, useCallback, useEffect, useId, useState } from "react";
+import { type ComponentType, type SVGProps, useEffect, useId, useState } from "react";
 import { useCookies } from "react-cookie";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { getCurrentUserApi, logoutApi } from "../../apis/authentication";
+import { logoutApi } from "../../apis/authentication";
 import ThinlyLogo from "../brand/ThinlyLogo";
 import BillingAlert from "../billing/BillingAlert";
 import UpgradePrompt from "../billing/UpgradePrompt";
@@ -56,7 +58,6 @@ import {
     BILLING_ROUTE,
     CUSTOM_DOMAIN_ROUTE,
     CAMPAIGNS_HUB_ROUTE,
-    DASHBOARD_ROUTE,
     DEVELOPERS_ROUTE,
     EARNINGS_ROUTE,
     MEMBERS_ROUTE,
@@ -69,6 +70,7 @@ import {
     PROFILE_ROUTE,
     profilePath,
     SALES_ROUTE,
+    STATISTICS_ROUTE,
     ADMIN_REPORTS_ROUTE,
     ADMIN_PAGE_SPEED_ROUTE,
     FAN_HOME_ROUTE,
@@ -76,13 +78,9 @@ import {
 import NotificationsBell from "../social/NotificationsBell";
 import SearchButton from "../discovery/SearchButton";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useNavUser } from "../../hooks/useNavUser";
 import { User } from "../../types";
-import {
-    getCachedUser,
-    invalidateUserCache,
-    setCachedUser,
-    USER_CACHE_VERSION_KEY_EXPORT,
-} from "../../utils/userCache";
+import { invalidateUserCache } from "../../utils/userCache";
 import ThemeToggle from "../ThemeToggle";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
@@ -107,9 +105,6 @@ interface NavGroup {
 
 const SETTINGS_OPEN_KEY = "thinly:nav:settings-open";
 
-// Whether this page load has asked the server for the account yet (see fetchUser).
-let userCheckedThisLoad = false;
-
 function isStaff(user: User | null) {
     return user?.role === "admin" || user?.role === "sales";
 }
@@ -121,12 +116,15 @@ function navGroups(user: User | null): NavGroup[] {
         {
             key: "start",
             items: [
-                { name: "Home", href: DASHBOARD_ROUTE, icon: HomeIcon },
-                // Step 3: the page your audience sees, one click away, and
-                // edited right there (posts, links, support and all).
+                // Step 3: Home is the page your audience sees, edited right
+                // there (posts, links, support and all). Since 2026-12-21
+                // signing in lands on it too.
                 ...(user?.handle
-                    ? [{ name: "Your page", href: profilePath(user.handle), icon: PhotoIcon, match: [POSTS_ROUTE] }]
+                    ? [{ name: "Home", href: profilePath(user.handle), icon: HomeIcon, match: [POSTS_ROUTE] }]
                     : []),
+                // What Home used to be: the setup steps, today's plan, the
+                // numbers and the best links, for when you want to know more.
+                { name: "Statistics", href: STATISTICS_ROUTE, icon: ChartBarIcon },
             ],
         },
         {
@@ -450,65 +448,56 @@ function SidebarNav({
     );
 }
 
+/** The navigation in a drawer from the left: the app's menu on phones, and
+ * the menu on a creator's own page, which has no sidebar (OwnerBar). */
+export function NavDrawer({
+    open,
+    onClose,
+    user,
+    userLoading,
+    email,
+    className = "relative z-50 lg:hidden",
+}: {
+    open: boolean;
+    onClose: () => void;
+    user: User | null;
+    userLoading: boolean;
+    email?: string;
+    className?: string;
+}) {
+    return (
+        <Dialog open={open} onClose={onClose} className={className}>
+            <DialogBackdrop
+                transition
+                className="fixed inset-0 bg-gray-900/80 transition-opacity duration-300 ease-linear data-[closed]:opacity-0"
+            />
+            <div className="fixed inset-0 flex">
+                <DialogPanel
+                    transition
+                    className="relative mr-16 flex w-full max-w-xs flex-1 transform transition duration-300 ease-in-out data-[closed]:-translate-x-full"
+                >
+                    <TransitionChild>
+                        <div className="absolute left-full top-0 flex w-16 justify-center pt-5 duration-300 ease-in-out data-[closed]:opacity-0">
+                            <button type="button" onClick={onClose} className="-m-2.5 p-2.5">
+                                <span className="sr-only">Close menu</span>
+                                <XMarkIcon aria-hidden="true" className="size-6 text-white" />
+                            </button>
+                        </div>
+                    </TransitionChild>
+                    <SidebarNav user={user} userLoading={userLoading} email={email} onNavigate={onClose} />
+                </DialogPanel>
+            </div>
+        </Dialog>
+    );
+}
+
 const MainLayout = ({ children }) => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [cookies] = useCookies(["token", "email"]);
     // One bell at a time (it checks for news every minute): the sidebar's on
     // a wide screen, the top bar's on a phone.
     const wide = useMediaQuery("(min-width: 1024px)");
-    const [user, setUser] = useState<User | null>(null);
-    const [userLoading, setUserLoading] = useState(true);
-
-    const fetchUser = useCallback(async () => {
-        if (!cookies.token) {
-            setUserLoading(false);
-            return;
-        }
-
-        // The saved copy draws the nav at once. Once per page load it's
-        // checked again in the background, so something switched on for
-        // this account since (posts, members) appears without signing out.
-        const cachedUser = getCachedUser();
-        if (cachedUser) {
-            setUser(cachedUser);
-            setUserLoading(false);
-            if (userCheckedThisLoad) return;
-        } else {
-            setUserLoading(true);
-        }
-        userCheckedThisLoad = true;
-
-        const [response, error] = await getCurrentUserApi(cookies.token);
-        if (!error && response && typeof response !== "string") {
-            const data = await response.json();
-            setUser(data.user);
-            setCachedUser(data.user);
-        }
-        setUserLoading(false);
-    }, [cookies.token]);
-
-    useEffect(() => {
-        fetchUser();
-    }, [fetchUser]);
-
-    // Another tab changed the account (new avatar, new handle): fetch it again.
-    useEffect(() => {
-        const handleStorageChange = (e: StorageEvent) => {
-            if (e.key !== USER_CACHE_VERSION_KEY_EXPORT || !cookies.token) return;
-            (async () => {
-                setUserLoading(true);
-                const [response, error] = await getCurrentUserApi(cookies.token);
-                if (!error && response && typeof response !== "string") {
-                    const data = await response.json();
-                    setUser(data.user);
-                    setCachedUser(data.user);
-                }
-                setUserLoading(false);
-            })();
-        };
-        window.addEventListener("storage", handleStorageChange);
-        return () => window.removeEventListener("storage", handleStorageChange);
-    }, [cookies.token]);
+    const { user, userLoading } = useNavUser(cookies.token);
 
     const closeDrawer = () => setSidebarOpen(false);
 
@@ -516,28 +505,13 @@ const MainLayout = ({ children }) => {
         <>
             <div className="text-primary dark:text-gray-200 font-rubik bg-zinc-100 dark:bg-zinc-950 min-h-svh">
                 {/* Phone: the same navigation in a drawer */}
-                <Dialog open={sidebarOpen} onClose={setSidebarOpen} className="relative z-50 lg:hidden">
-                    <DialogBackdrop
-                        transition
-                        className="fixed inset-0 bg-gray-900/80 transition-opacity duration-300 ease-linear data-[closed]:opacity-0"
-                    />
-                    <div className="fixed inset-0 flex">
-                        <DialogPanel
-                            transition
-                            className="relative mr-16 flex w-full max-w-xs flex-1 transform transition duration-300 ease-in-out data-[closed]:-translate-x-full"
-                        >
-                            <TransitionChild>
-                                <div className="absolute left-full top-0 flex w-16 justify-center pt-5 duration-300 ease-in-out data-[closed]:opacity-0">
-                                    <button type="button" onClick={closeDrawer} className="-m-2.5 p-2.5">
-                                        <span className="sr-only">Close menu</span>
-                                        <XMarkIcon aria-hidden="true" className="size-6 text-white" />
-                                    </button>
-                                </div>
-                            </TransitionChild>
-                            <SidebarNav user={user} userLoading={userLoading} email={cookies.email} onNavigate={closeDrawer} />
-                        </DialogPanel>
-                    </div>
-                </Dialog>
+                <NavDrawer
+                    open={sidebarOpen}
+                    onClose={closeDrawer}
+                    user={user}
+                    userLoading={userLoading}
+                    email={cookies.email}
+                />
 
                 {/* Desktop: fixed sidebar */}
                 <div className="hidden lg:fixed lg:inset-y-0 lg:z-50 lg:flex lg:w-72 lg:flex-col">

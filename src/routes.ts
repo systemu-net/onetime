@@ -7,6 +7,8 @@ export const ABOUT_ROUTE = "/about";
 export const CONTACT_ROUTE = "/contact_us";
 export const REGISTER_ROUTE = "/register";
 export const LOGIN_ROUTE = "/login";
+// Home, where signing in lands: the creator's own page (MyPageRedirect sends
+// them to /@handle). What Home used to show is STATISTICS_ROUTE.
 export const DASHBOARD_ROUTE = "/";
 export const LOGOUT_ROUTE = "/logout";
 export const LANDING_ROUTE = "/branding";
@@ -40,6 +42,9 @@ export const ANALYTICS_ROUTE = "/analytics";
 export const PLANS_ROUTE = "/plans";
 export const SETTINGS_ROUTE = "/settings";
 export const STATS_ROUTE = "/stats";
+// What used to be Home: the setup steps, today's plan, the numbers and the best
+// links. Home is now the creator's own page, and this is one click from it.
+export const STATISTICS_ROUTE = "/statistics";
 
 // Every short link, with its controls (pause, schedule, routing, history).
 export const LINKS_ROUTE = "/links";

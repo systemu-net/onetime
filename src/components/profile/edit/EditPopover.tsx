@@ -12,6 +12,7 @@ export default function EditPopover({
   trigger,
   accent,
   className = "",
+  doneLabel = "Done",
   children,
 }: {
   title: string;
@@ -20,6 +21,8 @@ export default function EditPopover({
   trigger: ReactNode;
   accent: string | null | undefined;
   className?: string;
+  /** The closing button: "Done" where edits save as you go. */
+  doneLabel?: string;
   /** The editor; `close` hands back to the page. */
   children: (close: () => void) => ReactNode;
 }) {
@@ -42,7 +45,7 @@ export default function EditPopover({
               </div>
               <div className="tlp-popover-body">{children(() => setOpen(false))}</div>
               <button type="button" className="tlp-popover-done" onClick={() => setOpen(false)}>
-                Done
+                {doneLabel}
               </button>
             </DialogPanel>
           </div>
@@ -67,7 +70,7 @@ export default function EditPopover({
             <div className="tlp-popover-title">{title}</div>
             <div className="tlp-popover-body">{children(close)}</div>
             <button type="button" className="tlp-popover-done" onClick={() => close()}>
-              Done
+              {doneLabel}
             </button>
           </>
         )}

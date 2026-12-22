@@ -51,7 +51,7 @@ export type ProfileView = {
 
 /** The owner's editors, in their places in the hero. `cover` stands in for
  * the whole cover, with its own controls (and the page's colour) on it. */
-export type HeroEdit = Partial<Record<"name" | "bio" | "details" | "socials" | "avatar" | "cover", ReactNode>>;
+export type HeroEdit = Partial<Record<"name" | "handle" | "bio" | "details" | "socials" | "avatar" | "cover", ReactNode>>;
 
 const SECTIONS: PageSection[] = ["support", "members", "links"];
 
@@ -328,9 +328,11 @@ export default function PublicProfile({
                   </RouterLink>
                 ) : null}
               </div>
-              <a className="tlp-handle" href={shareUrl} target="_blank" rel="noopener noreferrer">
-                thin.ly/<b>@{profile.handle}</b>
-              </a>
+              {edit?.handle ?? (
+                <a className="tlp-handle" href={shareUrl} target="_blank" rel="noopener noreferrer">
+                  thin.ly/<b>@{profile.handle}</b>
+                </a>
+              )}
               {edit?.bio ?? (profile.bio && <p className="tlp-lead">{profile.bio}</p>)}
 
               {edit?.details ??

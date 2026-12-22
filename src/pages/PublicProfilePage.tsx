@@ -31,7 +31,7 @@ import MembersSection from '@/components/memberships/MembersSection';
 import { closeSupportSheet } from '@/components/profile/layout';
 import { visibleLinks, yearFrom } from '@/components/profile/format';
 import CoverEdit from '@/components/profile/owner/CoverEdit';
-import { AvatarEdit, BioEdit, DetailsEdit, NameEdit, SocialsEdit } from '@/components/profile/owner/HeroEdits';
+import { AvatarEdit, BioEdit, DetailsEdit, HandleEdit, NameEdit, SocialsEdit } from '@/components/profile/owner/HeroEdits';
 import { pageSections, type PageMode } from '@/components/profile/pageSections';
 import FollowButton from '@/components/social/FollowButton';
 import { useFollow } from '@/components/social/useFollow';
@@ -254,6 +254,7 @@ export default function PublicProfilePage() {
           editing
             ? {
                 name: <NameEdit />,
+                handle: <HandleEdit />,
                 bio: <BioEdit />,
                 details: <DetailsEdit joined={yearFrom(data.created_at)} />,
                 socials: <SocialsEdit />,
@@ -404,7 +405,7 @@ export default function PublicProfilePage() {
               <>
                 <NotificationsBell token={cookies.token} tone="light" />
                 <RouterLink to={isFan ? FAN_HOME_ROUTE : DASHBOARD_ROUTE} className="tlp-link-muted">
-                  {isFan ? 'Following' : 'Dashboard'}
+                  {isFan ? 'Following' : 'Your page'}
                 </RouterLink>
               </>
             ) : (
