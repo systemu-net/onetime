@@ -8,6 +8,7 @@ import Authentication, { REGISTER } from '../components/Authentication';
 import PagePreview from '../components/landing/PagePreview';
 import { useSwitches } from '../components/landing/switches';
 import { claimedHandle } from '../utils/handles';
+import { captureSignupSource } from '../utils/signupSource';
 
 const RegisterPage = () => {
   const location = useLocation();
@@ -15,6 +16,8 @@ const RegisterPage = () => {
   const claim = claimedHandle(location.search);
 
   useEffect(() => {
+    // Profile referrals can arrive through client-side navigation after app startup.
+    captureSignupSource();
     if (location.state?.focusEmail) {
       // Scroll to top
       window.scrollTo({ top: 0, behavior: 'smooth' });

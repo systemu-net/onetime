@@ -26,6 +26,7 @@ export interface SupportPageSettings {
   suggested_quantities: number[];
   allow_custom_amount: boolean;
   headline: string | null;
+  support_message?: string | null;
   thank_you_message: string | null;
   goal_title: string | null;
   goal_amount_cents: number | null;
@@ -107,7 +108,8 @@ export interface PublicSupport {
   min_amount_cents: number;
   max_amount_cents: number;
   headline: string | null;
-  goal: { title: string; amount_cents: number; raised_cents: number; pct: number } | null;
+  support_message?: string | null;
+  goal: { title: string | null; amount_cents: number; raised_cents: number; pct: number } | null;
   supporters_count: number;
   /** The first page of the supporters wall, newest first. Empty when the creator hides it. */
   recent: WallEntry[];

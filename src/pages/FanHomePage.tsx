@@ -7,7 +7,8 @@
 //   Saved      the posts they bookmarked
 //   Creators   who they follow and support, the people they blocked, the
 //              comment emails switch, and (fans) a page of their own
-import { ArrowRight, Bookmark, Heart, Lock, Rss, Sparkles, Users } from "lucide-react";
+import { ArrowRight, Bookmark, Heart, Lock, Rss, ShoppingBag, Sparkles, Users } from "lucide-react";
+import Orders from "@/components/shop/Orders";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -42,11 +43,12 @@ import "@/components/profile/profile.css";
 import "@/components/posts/posts.css";
 import "@/components/social/social.css";
 
-type Tab = "following" | "saved" | "creators";
+type Tab = "following" | "saved" | "creators" | "purchases";
 const TABS: { key: Tab; label: string; Icon: typeof Rss }[] = [
   { key: "following", label: "Following", Icon: Rss },
   { key: "saved", label: "Saved", Icon: Bookmark },
   { key: "creators", label: "Creators", Icon: Users },
+  { key: "purchases", label: "Purchases", Icon: ShoppingBag },
 ];
 
 export default function FanHomePage() {
@@ -143,7 +145,7 @@ export default function FanHomePage() {
         {error && <ErrorNote message={error} />}
         {token && <HeldMemberships token={token} />}
 
-        <div role="tablist" aria-label="Your corner" className="flex gap-1 rounded-full bg-black/[0.04] p-1 dark:bg-white/5">
+        <div role="tablist" aria-label="Your corner" className="grid grid-cols-2 gap-1 rounded-2xl bg-black/[0.04] p-1 dark:bg-white/5 sm:grid-cols-4 sm:rounded-full">
           {TABS.map(({ key, label, Icon }) => (
             <button
               key={key}
@@ -169,6 +171,7 @@ export default function FanHomePage() {
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
           {token && tab === "following" && <FeedTab token={token} onFindCreators={() => choose("creators")} />}
           {token && tab === "saved" && <SavedTab token={token} />}
+          {token && tab === "purchases" && <Orders token={token} />}
           {tab === "creators" && (
             <div className="space-y-8">
               <FollowingList token={token} rows={following} onChange={setFollowing} />

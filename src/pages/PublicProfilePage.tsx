@@ -23,6 +23,9 @@ import PageSettingsDrawer from '@/components/profile/owner/PageSettingsDrawer';
 import SupportPlaceholder from '@/components/support/SupportPlaceholder';
 import MembershipPlaceholder from '@/components/memberships/MembershipPlaceholder';
 import SupportCard from '@/components/support/SupportCard';
+import ShopEditor from '@/components/shop/ShopEditor';
+import Storefront from '@/components/shop/Storefront';
+import Exclusives from '@/components/shop/Exclusives';
 import SupporterComments from '@/components/support/SupporterComments';
 import FanSignInSheet from '@/components/fans/FanSignInSheet';
 import ProfileMoreMenu from '@/components/fans/ProfileMoreMenu';
@@ -45,6 +48,7 @@ import { toast } from '@/components/social/toast';
 import '@/components/social/social.css';
 import { captureArrival, readArrival } from '@/utils/attribution';
 import { startWebVitals } from '@/utils/webVitals';
+import { useSessionKey } from '@/hooks/useSessionKey';
 import '@/components/profile/profile.css';
 import '@/components/posts/posts.css';
 import { getPublicProfile, isPrivateProfile } from '@/apis/profile';
@@ -64,66 +68,73 @@ type LoadState =
   | { status: 'ready'; data: PublicProfileResponse };
 
 export default function PublicProfilePage() {
+  const { handle: rawHandle = '' } = useParams();
+  const [cookies] = useCookies(['token']);
+  const session = useSessionKey(cookies.token);
+  const location = useLocation();
+  useEffect(() => {
+    captureArrival();
+  }, [location.search]);
+
+  // This route also matches non-profile root segments.
+  if (!rawHandle.startsWith('@')) return <HomePage />;
+  const handle = rawHandle.slice(1);
+  return <ViewerProfile key={`${session}:${handle}`} handle={handle} token={cookies.token} />;
+}
+
+function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
   // `code`: /@handle/p/<code> opens that post over the page (phase 2).
-  const { handle: rawHandle = '', code } = useParams();
+  const { code } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
   // The owner's "Preview": the page exactly as visitors see it.
   const previewing = searchParams.get('view') === 'public';
-  const [cookies] = useCookies(['token']);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [signingIn, setSigningIn] = useState(false);
+  // The first profile response can precede Stripe settlement. Refresh the goal,
+  // supporter wall and members-only posts without unmounting the receipt.
+  const [paymentRevision, setPaymentRevision] = useState(0);
+  const onConfirmed = useCallback(() => setPaymentRevision((revision) => revision + 1), []);
   // "Join thin.ly …": what signing in is for, and what to do once it's done.
   const [signInWhy, setSignInWhy] = useState<string | undefined>(undefined);
   const afterSignIn = useRef<{ run: (jwt: string) => void; cancel: () => void } | null>(null);
   // A highlight's posts, in its order, while it's open in the viewer.
   const [sequence, setSequence] = useState<string[] | null>(null);
 
-  // Remember how this visitor arrived (thin.ly click id, UTM tags, referrer)
-  // so support given later in the visit is credited to the right link.
-  useEffect(() => {
-    captureArrival();
-  }, []);
-
-  // This route matches any single root segment; only "@handle" is a profile.
-  // Anything else preserves the app's catch-all (marketing home) behaviour.
-  const isProfilePath = rawHandle.startsWith('@');
-  const handle = rawHandle.replace(/^@/, '');
-
   // Only a hint while loading (page speed below); whether this is the
   // owner's page comes from the server's answer.
-  const cachedUser = cookies.token ? getCachedUser() : null;
+  const cachedUser = token ? getCachedUser() : null;
   const cachedOwner = !!cachedUser?.handle && cachedUser.handle.toLowerCase() === handle.toLowerCase();
 
   // Page speed from real visits (CREATOR_PAGES.md §12): the first page of the
   // visit only. Creators looking at their own page aren't counted; their
   // warm caches would make it look faster than visitors find it.
   useEffect(() => {
-    if (isProfilePath && !cachedOwner) startWebVitals(code ? 'post' : 'profile');
+    if (!cachedOwner) startWebVitals(code ? 'post' : 'profile');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (!isProfilePath) return;
     let active = true;
-    // Signing in on the page fetches it again as that person (a member sees
-    // their posts open); the page stays on screen meanwhile.
-    setState((current) =>
-      current.status === 'ready' && current.data.handle.toLowerCase() === handle.toLowerCase() ? current : { status: 'loading' },
-    );
-    getPublicProfile(handle, cookies.token)
+    // A handle or session change remounts this entire tree. Only a payment
+    // refresh can reuse the loaded page and its open receipt.
+    getPublicProfile(handle, token)
       .then((data) => active && setState({ status: 'ready', data }))
       .catch((err: unknown) => {
         if (!active) return;
-        setState({ status: err instanceof Error && err.message === 'not_found' ? 'not_found' : 'error' });
+        setState((current) => {
+          const notFound = err instanceof Error && err.message === 'not_found';
+          if (!notFound && paymentRevision && current.status === 'ready') return current;
+          return { status: notFound ? 'not_found' : 'error' };
+        });
       });
     return () => {
       active = false;
     };
-  }, [handle, isProfilePath, cookies.token]);
+  }, [handle, token, paymentRevision]);
 
-  const loggedIn = Boolean(cookies.token);
+  const loggedIn = Boolean(token);
   // A fan account's home is its own corner, not the link tools.
   const isFan = loggedIn && cachedUser?.onboarding === 'fan';
   // The page's owner gets it with its edit controls (fans never own a page).
@@ -162,7 +173,7 @@ export default function PublicProfilePage() {
   // signed in gets the one-step sheet; the action then carries on with the
   // new session. Resolves false when they close the sheet instead.
   const withAccount = (why: string | undefined, action: (jwt: string) => Promise<boolean>): Promise<boolean> => {
-    if (cookies.token) return action(cookies.token);
+    if (token) return action(token);
     return new Promise((resolve, reject) => {
       afterSignIn.current?.cancel();
       afterSignIn.current = { run: (jwt) => void action(jwt).then(resolve, reject), cancel: () => resolve(false) };
@@ -196,7 +207,7 @@ export default function PublicProfilePage() {
     handle: pageData?.handle ?? handle,
     following: pageData?.viewer?.following ?? false,
     count: pageData?.followers_count ?? null,
-    token: cookies.token,
+    token,
     requireAccount,
   });
   // The owner's list of followers, also opened from a "followed you" notice.
@@ -238,9 +249,16 @@ export default function PublicProfilePage() {
       mode,
       postsEnabled: Boolean(data.posts_enabled && data.grid),
       postsCount: data.posts_count ?? 0,
+      exclusivesCount: data.exclusives_count,
+      shop: mode === 'owner' || Boolean(data.shop?.length || searchParams.has('shop') || searchParams.has('item')),
       linksCount: visibleLinks(data.links).length,
       support: { live: Boolean(data.support), emoji: data.support?.unit_emoji, wallCount: data.support?.recent.length ?? 0 },
-      members: { enabled: Boolean(data.members_enabled), tiersCount: data.tiers?.length ?? 0, isMember: Boolean(data.membership) },
+      members: {
+        enabled: Boolean(data.members_enabled),
+        tiersCount: data.tiers?.length ?? 0,
+        isMember: Boolean(data.membership),
+        returning: Boolean(searchParams.get('membership')),
+      },
     });
     const displayName = data.display_name?.trim() || `@${data.handle}`;
     const showPosts = sections.tabs.includes('posts') && data.grid;
@@ -249,6 +267,7 @@ export default function PublicProfilePage() {
 
     return (
       <PublicProfile
+        key={data.handle}
         profile={data}
         promptVerify={editing}
         edit={
@@ -269,8 +288,19 @@ export default function PublicProfilePage() {
         defaultTab={sections.defaultTab}
         supportLabel={sections.heroSupport}
         joinLabel={sections.heroJoin}
-        barLabel={sections.barLabel}
-        openOnLoad={searchParams.get('membership') ? 'members' : searchParams.get('support') ? 'support' : null}
+        showBar={sections.showBar}
+        openOnLoad={searchParams.has('shop') || searchParams.has('item') ? 'shop' : searchParams.get('membership') ? 'members' : searchParams.get('support') ? 'support' : null}
+        shop={editing ? <ShopEditor /> : <Storefront items={data.shop ?? []} owner={isOwner} token={token} gate={withAccount} />}
+        exclusives={
+          <Exclusives
+            key={paymentRevision}
+            handle={data.handle}
+            token={token}
+            count={data.exclusives_count ?? 0}
+            editing={editing}
+            join={data.members_live && !data.membership ? (data.tiers?.length ? 'members' : 'support') : undefined}
+          />
+        }
         extraActions={isOwner ? undefined : <ProfileMoreMenu handle={data.handle} />}
         follow={
           !isOwner ? (
@@ -289,7 +319,7 @@ export default function PublicProfilePage() {
             editing ? (
               <OwnerPosts handle={data.handle} first={data.grid} />
             ) : (
-              <PostsSection handle={data.handle} first={data.grid} token={cookies.token} />
+              <PostsSection handle={data.handle} first={data.grid} token={token} />
             )
           ) : undefined
         }
@@ -300,7 +330,7 @@ export default function PublicProfilePage() {
             editing ? (
               <OwnerHighlights handle={data.handle} highlights={data.highlights ?? []} onOpenHighlight={openHighlight} />
             ) : data.highlights?.length ? (
-              <HighlightsRow handle={data.handle} highlights={data.highlights} token={cookies.token} onOpenHighlight={openHighlight} />
+              <HighlightsRow handle={data.handle} highlights={data.highlights} token={token} onOpenHighlight={openHighlight} />
             ) : undefined
           ) : undefined
         }
@@ -314,8 +344,9 @@ export default function PublicProfilePage() {
               displayName={displayName}
               support={data.support}
               placement="column"
+              onConfirmed={onConfirmed}
               ownerView={isOwner}
-              monthly={!isOwner && data.members_enabled && data.members_live && !data.membership ? supportMonthly : undefined}
+              monthly={data.members_enabled && data.members_live && !data.membership ? supportMonthly : undefined}
             />
           ) : sections.support === 'placeholder' ? (
             <SupportPlaceholder
@@ -332,8 +363,9 @@ export default function PublicProfilePage() {
               tiers={data.tiers}
               membership={data.membership ?? null}
               live={Boolean(data.members_live)}
-              token={cookies.token}
+              token={token}
               onJoin={joinTier}
+              onConfirmed={onConfirmed}
               ownerView={isOwner}
             />
           ) : sections.members === 'owner-empty' ? (
@@ -349,7 +381,7 @@ export default function PublicProfilePage() {
         wall={
           sections.wall && data.support ? (
             <SupporterComments
-              compact
+              key={data.support.supporters_count}
               hidePrompt={isOwner}
               handle={data.handle}
               support={data.support}
@@ -366,9 +398,6 @@ export default function PublicProfilePage() {
     );
   };
 
-  // Non-"@" root segment → keep the marketing-home catch-all behaviour.
-  if (!isProfilePath) return <HomePage />;
-
   // Seamless brand splash while the profile loads (Instagram-style centered mark).
   if (state.status === 'loading') {
     return (
@@ -380,6 +409,7 @@ export default function PublicProfilePage() {
     );
   }
 
+  const signupPath = pageData ? `${REGISTER_ROUTE}?ref=${encodeURIComponent(pageData.handle.toLowerCase())}` : REGISTER_ROUTE;
   const page = (
     <div className="tlp tlp-page">
       {/* Opened inside a messenger's or social app's own browser: the way out. */}
@@ -406,7 +436,7 @@ export default function PublicProfilePage() {
             <SearchButton tone="light" />
             {loggedIn ? (
               <>
-                <NotificationsBell token={cookies.token} tone="light" />
+                <NotificationsBell token={token} tone="light" />
                 <RouterLink to={isFan ? FAN_HOME_ROUTE : DASHBOARD_ROUTE} className="tlp-link-muted">
                   {isFan ? 'Following' : 'Your page'}
                 </RouterLink>
@@ -416,8 +446,8 @@ export default function PublicProfilePage() {
                 <button type="button" className="tlp-link-muted" onClick={signIn}>
                   Sign in
                 </button>
-                <RouterLink to={REGISTER_ROUTE} className="tlp-btn tlp-btn--accent tlp-topbar-join">
-                  <span className="tlp-join-long">Create your thin.ly</span>
+                <RouterLink to={signupPath} className="tlp-btn tlp-btn--accent tlp-topbar-join">
+                  <span className="tlp-join-long">Create your page</span>
                   <span className="tlp-join-short">Sign up</span>
                 </RouterLink>
               </>
@@ -458,7 +488,7 @@ export default function PublicProfilePage() {
           handle={state.data.handle}
           code={code}
           sequence={sequence}
-          token={cookies.token}
+          token={token}
           support={state.data.support ?? null}
           onNavigate={openPost}
           onClose={closePost}
@@ -474,19 +504,19 @@ export default function PublicProfilePage() {
         />
       )}
 
-      {ownerPayload && cookies.token && (
+      {ownerPayload && token && (
         <>
           <FollowersSheet
             open={followersOpen}
             onClose={() => setFollowersOpen(false)}
-            token={cookies.token}
+            token={token}
             accent={ownerPayload.accent}
           />
           <HeldCommentsSheet
             open={heldSheet.open}
             post={heldSheet.post}
             onClose={() => setHeldSheet({ open: false, post: null })}
-            token={cookies.token}
+            token={token}
             handle={ownerPayload.handle}
             accent={ownerPayload.accent}
             onChanged={() =>
@@ -502,15 +532,15 @@ export default function PublicProfilePage() {
           {/* Made with thin.ly (CREATOR_PAGES.md, phase 2). Carries this
               creator's invite code: a visitor who signs up here and later pays
               earns them both $10 ("Give $10, get $10"). */}
-          <MadeWithThinly to={handle ? `${REGISTER_ROUTE}?ref=${encodeURIComponent(handle.toLowerCase())}` : REGISTER_ROUTE} />
+          <MadeWithThinly to={signupPath} />
         </div>
       </footer>
     </div>
   );
 
   // The owner's page carries their tools (save status, preview, settings).
-  return ownerPayload ? (
-    <OwnerPageProvider token={cookies.token} payload={ownerPayload} updatePayload={updatePayload}>
+  return ownerPayload && token ? (
+    <OwnerPageProvider token={token} payload={ownerPayload} updatePayload={updatePayload}>
       {page}
     </OwnerPageProvider>
   ) : (

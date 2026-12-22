@@ -105,7 +105,7 @@ export function DetailsEdit({ joined }: { joined: string | null }) {
         }
         onSave={(next) => saveProfile("location", { location: next })}
       />
-      {joined && <span className="tlp-meta-item">Joined {joined}</span>}
+      {joined && <span className="tlp-meta-item tlp-joined">Joined {joined}</span>}
     </div>
   );
 }

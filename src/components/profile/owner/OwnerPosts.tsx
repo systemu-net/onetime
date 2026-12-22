@@ -56,7 +56,7 @@ export default function OwnerPosts({ handle, first }: { handle: string; first: G
   // Highlights too: archiving or deleting a post can empty one.
   const refreshAll = useCallback(async () => {
     setVersion((v) => v + 1);
-    await Promise.all([refreshPublic(["grid", "posts_count", "highlights"]).catch(() => {}), loadCounts()]);
+    await Promise.all([refreshPublic(["grid", "posts_count", "highlights", "exclusives_count"]).catch(() => {}), loadCounts()]);
   }, [refreshPublic, loadCounts]);
 
   const act = async (post: StudioPost, change: Change, what: string) => {

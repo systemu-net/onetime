@@ -7,11 +7,11 @@ import { FAN_HOME_ROUTE } from "@/routes";
 import type { PublicTier, ViewerMembership } from "@/types/memberships";
 import { money, moneyPer } from "@/utils/money";
 import { Check, Crown, PartyPopper } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
+import { useCheckoutConfirmation } from "@/components/support/useCheckoutConfirmation";
+import { useCheckoutRedirect } from "@/components/support/useCheckoutRedirect";
 import { Link, useSearchParams } from "react-router-dom";
 import "../posts/posts.css";
-
-type Returned = { status: "active" | "pending" | "failed"; label: string; welcome_note: string | null } | null;
 
 export default function MembersSection({
   handle,
@@ -22,6 +22,7 @@ export default function MembersSection({
   onJoin,
   ownerView = false,
   headerAction,
+  onConfirmed,
 }: {
   handle: string;
   tiers: PublicTier[];
@@ -35,12 +36,15 @@ export default function MembersSection({
   ownerView?: boolean;
   /** Beside the heading (the owner's "Edit tiers"). */
   headerAction?: ReactNode;
+  onConfirmed?: () => void;
 }) {
   const [params, setParams] = useSearchParams();
-  const sessionId = params.get("membership") === "success" ? params.get("session_id") : null;
+  const returning = params.get("membership") === "success";
+  const sessionId = returning ? params.get("session_id") : null;
   const cancelled = params.get("membership") === "cancelled";
-  const [returned, setReturned] = useState<Returned>(null);
-  const [joining, setJoining] = useState<number | null>(null);
+  const confirm = useCallback((id: string, signal: AbortSignal) => confirmMembership(token ?? "", handle, id, signal), [token, handle]);
+  const { result: returned, unavailable } = useCheckoutConfirmation(token ? sessionId : null, confirm, onConfirmed);
+  const [joining, setJoining] = useCheckoutRedirect<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const join = async (tierId: number) => {
@@ -54,34 +58,11 @@ export default function MembersSection({
     }
   };
 
-  // Back from Stripe: ask the server, a few times while it settles.
-  useEffect(() => {
-    if (!sessionId || !token) return;
-    let cancelled = false;
-    let attempts = 0;
-    const check = async () => {
-      attempts += 1;
-      try {
-        const result = await confirmMembership(token, handle, sessionId);
-        if (cancelled) return;
-        setReturned(result);
-        if (result.status === "pending" && attempts < 6) window.setTimeout(check, 1500);
-      } catch {
-        if (!cancelled && attempts < 3) window.setTimeout(check, 1500);
-      }
-    };
-    check();
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionId, token, handle]);
-
   const dismiss = () => {
     const next = new URLSearchParams(params);
     next.delete("membership");
     next.delete("session_id");
     setParams(next, { replace: true });
-    setReturned(null);
   };
 
   return (
@@ -97,26 +78,38 @@ export default function MembersSection({
           Checkout cancelled — nothing was charged.
         </p>
       )}
-      {sessionId && (
-        <div className="tlp-member-banner" role="status">
-          <PartyPopper size={20} aria-hidden />
-          <div>
-            <b>
-              {returned?.status === "active"
-                ? `Welcome to ${returned.label}`
-                : returned?.status === "failed"
-                  ? "That payment didn't go through"
-                  : "Finishing up…"}
-            </b>
-            {returned?.status === "active" && (
-              <p>{returned.welcome_note || "Members-only posts open for you now. Your receipt is on its way."}</p>
-            )}
-            {returned?.status === "failed" && <p>Nothing was charged. You can try again below.</p>}
-          </div>
+      {returning && (unavailable || !token || !sessionId) ? (
+        <p className="tlp-member-note" role="alert">
+          {!token
+            ? "Sign in to check your membership."
+            : "We couldn't confirm your membership yet. Check your receipt before trying again."}
+          <Link to={FAN_HOME_ROUTE}>Your creators</Link>
           <button type="button" className="tlp-chip" onClick={dismiss}>
             Done
           </button>
-        </div>
+        </p>
+      ) : (
+        returning && (
+          <div className="tlp-member-banner" role="status">
+            {returned?.status === "active" && <PartyPopper size={20} aria-hidden />}
+            <div>
+              <b>
+                {returned?.status === "active"
+                  ? `Welcome to ${returned.label}`
+                  : returned?.status === "failed"
+                    ? "That payment didn't go through"
+                    : "Finishing up…"}
+              </b>
+              {returned?.status === "active" && (
+                <p>{returned.welcome_note || "Members-only posts open for you now. Your receipt is on its way."}</p>
+              )}
+              {returned?.status === "failed" && <p>Check your payment status before trying again.</p>}
+            </div>
+            <button type="button" className="tlp-chip" onClick={dismiss}>
+              Done
+            </button>
+          </div>
+        )
       )}
 
       {membership && (
@@ -157,7 +150,7 @@ export default function MembersSection({
                 <button
                   type="button"
                   className="tlp-chip tlp-chip--accent tlp-tier-join"
-                  disabled={ownerView || !live || Boolean(membership) || joining !== null}
+                  disabled={ownerView || !live || returning || Boolean(membership) || joining !== null}
                   onClick={() => join(tier.id)}
                 >
                   {joining === tier.id ? "Opening checkout…" : `Join for ${moneyPer(tier.price_cents, tier.currency, tier.interval)}`}
@@ -173,9 +166,7 @@ export default function MembersSection({
       ) : (
         <>
           {!live && <p className="tlp-member-note">Joining isn't open right now. Check back soon.</p>}
-          <p className="tlp-member-small">
-            Paid securely through Stripe, straight to the creator. Cancel any time from Your creators.
-          </p>
+          <p className="tlp-member-small">Paid securely through Stripe, straight to the creator. Cancel any time from Your creators.</p>
         </>
       )}
     </section>

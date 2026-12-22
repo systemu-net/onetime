@@ -52,10 +52,10 @@ export const startMembership = (
   request: JoinRequest & { cid?: string | null; utm?: unknown; referrer?: string; post_code?: string },
 ) => call<{ url: string }>(`${profilePath(handle)}/memberships`, { token, method: "POST", body: json(request) });
 
-export const confirmMembership = (token: string, handle: string, sessionId: string) =>
+export const confirmMembership = (token: string, handle: string, sessionId: string, signal: AbortSignal) =>
   call<{ status: "active" | "pending" | "failed"; label: string; welcome_note: string | null }>(
     `${profilePath(handle)}/memberships/confirm?session_id=${encodeURIComponent(sessionId)}`,
-    { token },
+    { token, signal },
   );
 
 // ── The creator's tiers and members ────────────────────────────────────────

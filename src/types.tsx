@@ -111,6 +111,8 @@ export type Profile = {
     links?: ProfileLinkRow[];
     // thin.ly Support: null/absent unless the creator is taking support.
     support?: import('./types/support').PublicSupport | null;
+    shop?: import('./apis/shop').Listing[];
+    exclusives_count?: number;
     // Creator pages, phase 3: memberships, when switched on for this creator.
     members_enabled?: boolean;
     members_live?: boolean;
