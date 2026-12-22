@@ -139,7 +139,7 @@ export default function Resources() {
         <div className="mt-3.5">
           <CodeBlock label="Schedule a post">{examples.schedulePost(api)}</CodeBlock>
           <p className="mt-3 text-[13px] leading-relaxed text-ink-3 dark:text-zinc-400">
-            Posts are photo posts: at least one ready photo and a caption of up to 2,200 characters, with{" "}
+            Send text (up to 2,200 characters), up to 10 ready photos, or both. For scheduling, include{" "}
             <code className={mono}>scheduled_at</code> in the future and its time zone. Photos from links can be JPEG, PNG, WebP
             or HEIC, up to 25 MB. Send an <code className={mono}>Idempotency-Key</code> header when you create a photo or a post:
             a retry with the same key gets the first answer back instead of making a second one.

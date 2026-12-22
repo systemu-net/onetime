@@ -146,7 +146,7 @@ export function Drafts({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium">{firstLine(draft.caption) || "No caption"}</span>
                     <span className="block text-[11.5px] text-ink-3 dark:text-zinc-400">
-                      {draft.photos.length === 1 ? "1 photo" : draft.photos.length ? `${draft.photos.length} photos` : "No photos yet"}
+                      {draft.photos.length === 1 ? "1 photo" : draft.photos.length ? `${draft.photos.length} photos` : "Text post"}
                     </span>
                   </span>
                   <GripVertical className="h-4 w-4 shrink-0 text-ink-4" aria-hidden="true" />

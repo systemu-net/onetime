@@ -14,7 +14,8 @@ import SupportSheet from "@/components/profile/SupportSheet";
 import type { FullPost } from "@/types/posts";
 import type { SupportCardInfo } from "@/types/support";
 import { moneyPer } from "@/utils/money";
-import { BadgeCheck, Bookmark, Crown, EyeOff, Heart, Lock, MessageCircle, QrCode, Send } from "lucide-react";
+import ReportDialog from "@/components/fans/ReportDialog";
+import { BadgeCheck, Bookmark, Crown, EyeOff, Flag, Heart, Lock, MessageCircle, QrCode, Send } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import Caption from "./Caption";
@@ -158,6 +159,7 @@ export default function PostPanel({
   onReviewHeld?: (code: string) => void;
 }) {
   const [qr, setQr] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [sheet, setSheet] = useState(Boolean(focusComment) && !inline);
   const [focusKey, setFocusKey] = useState(0);
   const [burst, setBurst] = useState(0);
@@ -222,6 +224,7 @@ export default function PostPanel({
   };
 
   const supporters = post.support.supporters_count;
+  const textOnly = !post.locked && post.photos.length === 0;
   const commentsOn = open && rule !== null && rule !== "off";
   const name = (
     <b>
@@ -256,19 +259,21 @@ export default function PostPanel({
   );
 
   return (
-    <article className="tlp-viewer-panel" aria-label={`Post by @${handle}`}>
-      <div className="tlp-viewer-media" onDoubleClick={onDoubleClick} onTouchEnd={onTouchEnd}>
-        {post.locked ? (
-          <LockedMedia post={post} onJoin={onJoin} onSignIn={onSignIn} pageHref={authorHref ? `${authorHref}/p/${post.code}` : undefined} />
-        ) : (
-          <PhotoCarousel photos={post.photos} aspect={post.aspect} priority={priority} />
-        )}
-        {burst > 0 && (
-          <span key={burst} className="tlp-heart-burst" aria-hidden>
-            <Heart size={96} fill="currentColor" strokeWidth={0} />
-          </span>
-        )}
-      </div>
+    <article className={`tlp-viewer-panel${textOnly ? " tlp-viewer-panel--text" : ""}`} aria-label={`Post by @${handle}`}>
+      {!textOnly && (
+        <div className="tlp-viewer-media" onDoubleClick={onDoubleClick} onTouchEnd={onTouchEnd}>
+          {post.locked ? (
+            <LockedMedia post={post} onJoin={onJoin} onSignIn={onSignIn} pageHref={authorHref ? `${authorHref}/p/${post.code}` : undefined} />
+          ) : (
+            <PhotoCarousel photos={post.photos} aspect={post.aspect} priority={priority} />
+          )}
+          {burst > 0 && (
+            <span key={burst} className="tlp-heart-burst" aria-hidden>
+              <Heart size={96} fill="currentColor" strokeWidth={0} />
+            </span>
+          )}
+        </div>
+      )}
       <div className="tlp-viewer-side">
         <header className="tlp-viewer-head">
           <span className="tlp-viewer-avatar">
@@ -333,6 +338,11 @@ export default function PostPanel({
             <button type="button" className="tlp-act" aria-label="QR code" aria-expanded={qr} onClick={() => setQr((v) => !v)}>
               <QrCode size={22} />
             </button>
+            {open && !ownerView && !post.viewer?.owner && (
+              <button type="button" className="tlp-act" aria-label="Report post" title="Report post" onClick={() => setReporting(true)}>
+                <Flag size={20} aria-hidden />
+              </button>
+            )}
             {open && (
               <button
                 type="button"
@@ -384,6 +394,9 @@ export default function PostPanel({
         </footer>
       </div>
 
+      {reporting && (
+        <ReportDialog open onClose={() => setReporting(false)} handle={handle} postCode={post.code} token={token} layer="z-[100]" />
+      )}
       {!inline && open && (
         <SupportSheet open={sheet} onClose={() => setSheet(false)} accent={accent} title={commentsCount > 0 ? `Comments · ${commentsCount.toLocaleString()}` : "Comments"}>
           <div className="tlp-csheet">

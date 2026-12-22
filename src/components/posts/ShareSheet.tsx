@@ -41,7 +41,7 @@ export default function ShareSheet({
         shortUrl: address,
       });
       download(blob, `thinly-${post.code}-story.png`);
-      if (!withPhoto) setNote("The photo couldn't be added to the image, so it has your name and link only.");
+      if (first && !withPhoto) setNote("The photo couldn't be added to the image.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "The image couldn't be made.");
     } finally {

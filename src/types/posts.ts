@@ -4,10 +4,11 @@
 export type PostAspect = "4:5" | "1:1" | "1.91:1";
 export type PostStatus = "draft" | "scheduled" | "published" | "archived";
 
-/** One square of the public grid: the 4:5 cut of the first photo. */
+/** A public grid tile: a photo crop or a short, access-checked text preview. */
 export type PostTile = {
   code: string;
   photos_count: number;
+  text_preview?: string | null;
   pinned: boolean;
   aspect: PostAspect;
   published_at: string | null;

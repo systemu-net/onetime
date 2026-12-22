@@ -122,7 +122,7 @@ function Details({
           {post.caption?.trim() || "No caption"}
         </p>
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink-3 dark:text-zinc-400">
-          <span>{post.photos_count === 1 ? "1 photo" : `${post.photos_count} photos`}</span>
+          <span>{post.photos_count === 0 ? "Text post" : post.photos_count === 1 ? "1 photo" : `${post.photos_count} photos`}</span>
           {post.members_only && (
             <span className="inline-flex items-center gap-1">
               <Crown className="h-3.5 w-3.5 text-sun-d" aria-hidden="true" /> For members

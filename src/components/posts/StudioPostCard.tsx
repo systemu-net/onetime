@@ -58,6 +58,11 @@ export default function StudioPostCard({
         style={{ background: photo?.dominant_color ?? undefined }}
       >
         {src && <img src={src} alt={photo?.alt_text || ""} loading="lazy" className="h-full w-full object-cover" />}
+        {!photo && (
+          <span className="absolute inset-0 grid items-center bg-lilac-2 px-[10%] font-display text-lg font-semibold text-ink dark:bg-zinc-800 dark:text-zinc-100">
+            <span className="line-clamp-5 [overflow-wrap:anywhere]" dir="auto">{post.caption || "Empty draft"}</span>
+          </span>
+        )}
         <span className="absolute right-2 top-2 flex gap-1 text-white drop-shadow">
           {post.pinned && <Pin className="h-4 w-4" fill="currentColor" aria-label="Pinned" />}
           {post.photos.length > 1 && <Images className="h-4 w-4" aria-label={`${post.photos.length} photos`} />}
@@ -69,9 +74,11 @@ export default function StudioPostCard({
         )}
       </Link>
       <div className="space-y-2 p-3">
-        <p className="line-clamp-2 min-h-[2.6em] text-[13px] leading-snug text-ink-2 dark:text-zinc-300">
-          {post.caption || <span className="text-ink-4">No caption</span>}
-        </p>
+        {photo && (
+          <p className="line-clamp-2 min-h-[2.6em] text-[13px] leading-snug text-ink-2 dark:text-zinc-300">
+            {post.caption || <span className="text-ink-4">No caption</span>}
+          </p>
+        )}
         <div className="text-[11.5px] text-ink-3 dark:text-zinc-400">{when(post)}</div>
         {published && (
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ink-2 dark:text-zinc-300">

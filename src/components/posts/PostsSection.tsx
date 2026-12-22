@@ -8,7 +8,7 @@
 import { fetchGridPage, fetchHighlight } from "@/apis/posts";
 import { formatCount } from "@/components/profile/format";
 import type { GridPage, Highlight, PostTile } from "@/types/posts";
-import { Crown, Heart, Images, Lock, MessageCircle, Pin } from "lucide-react";
+import { Crown, FileText, Heart, Images, Lock, MessageCircle, Pin } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import "./posts.css";
@@ -36,7 +36,8 @@ export function Tile({
   // A locked members-only tile shows its public blur, never the photo.
   const src = cover?.src ?? cover?.placeholder ?? null;
   const counts = !tile.locked && ((tile.likes_count ?? 0) > 0 || (tile.comments_count ?? 0) > 0);
-  const label = tile.locked ? "Members-only post" : (cover?.alt ?? "Post");
+  const preview = !tile.locked && !cover ? tile.text_preview : null;
+  const label = tile.locked ? "Members-only post" : (cover?.alt ?? preview ?? "Post");
   return (
     <Link
       className={`tlp-tile${tile.locked ? " tlp-tile--locked" : ""}`}
@@ -55,6 +56,11 @@ export function Tile({
           decoding="async"
           style={{ backgroundImage: cover.placeholder && cover.src ? `url("${cover.placeholder}")` : undefined, backgroundSize: "cover" }}
         />
+      )}
+      {preview && (
+        <span className="tlp-tile-text" aria-hidden>
+          <span dir="auto">{preview}</span>
+        </span>
       )}
       {tile.locked && (
         <span className="tlp-tile-lock" aria-hidden>
@@ -141,8 +147,10 @@ export function HighlightsRow({
     <button key={highlight.id} type="button" className="tlp-highlight" role="listitem" onClick={() => openHighlight(highlight)}>
       <span className="tlp-highlight-ring">
         <span style={{ background: highlight.cover?.color ?? undefined }}>
-          {highlight.cover && (highlight.cover.src || highlight.cover.placeholder) && (
+          {highlight.cover && (highlight.cover.src || highlight.cover.placeholder) ? (
             <img src={highlight.cover.src ?? highlight.cover.placeholder ?? undefined} alt="" loading="lazy" decoding="async" />
+          ) : (
+            <FileText className="m-auto h-full" size={22} aria-hidden />
           )}
         </span>
       </span>

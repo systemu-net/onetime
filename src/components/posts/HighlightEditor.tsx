@@ -130,6 +130,7 @@ export default function HighlightEditor({
                   className={cx("relative aspect-[4/5] overflow-hidden rounded-lg ring-2 transition", order >= 0 ? "ring-ink dark:ring-zinc-100" : "ring-transparent")}
                 >
                   {thumb && <img src={thumb} alt="" className="h-full w-full object-cover" />}
+                  {!thumb && <span className="line-clamp-3 px-2 text-left text-xs [overflow-wrap:anywhere]">{post.caption}</span>}
                   {order >= 0 && (
                     <span className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[11px] font-bold text-white">
                       {order + 1}

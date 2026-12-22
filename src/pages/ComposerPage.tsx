@@ -1,5 +1,4 @@
-// The composer (CREATOR_PAGES.md §2, phase 2): photos in, words on, out it
-// goes. Photos upload the moment they're added; alt text is suggested as they
+// Text and optional photos. Photos upload the moment they're added; alt text is suggested as they
 // arrive; "Write a caption" asks Claude for one. Post now, schedule it, or keep
 // it as a draft. Afterwards: the link, the QR code and a story image.
 //
@@ -49,6 +48,7 @@ function Composer() {
   const [cookies] = useCookies(["token", "plan"]);
   const token = cookies.token as string;
   const user = getCachedUser();
+  const uploadsEnabled = user?.photo_uploads_enabled === true;
   const handle = user?.handle ?? "";
   // Posts are managed on the creator's page; that's where the composer returns.
   const myPage = handle ? profilePath(handle) : DASHBOARD_ROUTE;
@@ -75,6 +75,7 @@ function Composer() {
   const [scheduleAt, setScheduleAt] = useState(() => localInputValue(planned ?? new Date(Date.now() + 2 * 3600_000)));
   const [saving, setSaving] = useState<PostStatus | null>(null);
   const [error, setError] = useState<{ message: string; upgrade?: boolean } | null>(null);
+  const [showEmptyError, setShowEmptyError] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [done, setDone] = useState<StudioPost | null>(null);
 
@@ -142,6 +143,7 @@ function Composer() {
   }, [photos.length, selected]);
 
   const states = photos.map(photoState);
+  const empty = photos.length === 0 && !caption.trim();
   const preparing = states.some((s) => s === "uploading" || s === "preparing");
   const problem = states.includes("failed")
     ? "Remove the photo that couldn't be used."
@@ -157,7 +159,7 @@ function Composer() {
   const capped = capReached(cap);
 
   const onFiles = (files: FileList | null) => {
-    if (!files?.length) return;
+    if (!uploadsEnabled || !files?.length) return;
     const message = add(files);
     setNotice(message);
     if (photos.length === 0) setSelected(0);
@@ -193,7 +195,8 @@ function Composer() {
 
   const save = async (target: PostStatus) => {
     setError(null);
-    if (photos.length === 0) return setError({ message: "Add at least one photo." });
+    setShowEmptyError(empty);
+    if (empty) return;
     if (photos.some((p) => !p.media)) return setError({ message: "Your photos are still uploading." });
     const body: ComposeRequest = {
       caption,
@@ -257,141 +260,16 @@ function Composer() {
 
           {loadingPost ? (
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-              <div className="aspect-[4/5] animate-pulse rounded-bento bg-black/5 dark:bg-white/5" />
+              <div className="h-80 animate-pulse rounded-bento bg-black/5 dark:bg-white/5" />
               <div className="h-96 animate-pulse rounded-bento bg-black/5 dark:bg-white/5" />
             </div>
           ) : (
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-              {/* ── Photos ── */}
-              <Surface className="p-4 sm:p-5">
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept={PHOTO_ACCEPT}
-                  multiple
-                  className="sr-only"
-                  onChange={(e) => {
-                    onFiles(e.target.files);
-                    e.target.value = "";
-                  }}
-                />
-                {photos.length === 0 ? (
-                  <div
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDragging(true);
-                    }}
-                    onDragLeave={() => setDragging(false)}
-                    onDrop={onDrop}
-                    className={cx(
-                      "flex aspect-[4/5] max-h-[560px] w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed text-center transition sm:aspect-[5/4]",
-                      dragging ? "border-violetBrand bg-lilac-2/60" : "border-dashline dark:border-zinc-700",
-                    )}
-                  >
-                    <ImagePlus className="h-10 w-10 text-ink-3" aria-hidden="true" />
-                    <div className="font-display text-[20px] font-bold">Drop your photos here</div>
-                    <p className="max-w-xs text-[13.5px] text-ink-3 dark:text-zinc-400">
-                      Up to {MAX_PHOTOS}. They're turned upright and their location data is removed.
-                    </p>
-                    <Btn variant="primary" onClick={() => fileInput.current?.click()}>
-                      Choose photos
-                    </Btn>
-                  </div>
-                ) : (
-                  <div
-                    onDragOver={(e) => {
-                      if (dragFrom === null) e.preventDefault();
-                    }}
-                    onDrop={(e) => dragFrom === null && onDrop(e)}
-                  >
-                    {current && <FocalStage photo={current} aspect={aspect} onFocal={(x, y) => setFocal(current.key, x, y)} />}
-
-                    <div className="mt-3 flex flex-wrap gap-2" role="list" aria-label="Photos in this post">
-                      {photos.map((photo, index) => (
-                        <Thumb
-                          key={photo.key}
-                          photo={photo}
-                          index={index}
-                          count={photos.length}
-                          selected={index === selected}
-                          onSelect={() => setSelected(index)}
-                          onRemove={() => remove(photo.key)}
-                          onMove={(to) => {
-                            move(index, to);
-                            setSelected(to);
-                          }}
-                          onDragStart={() => setDragFrom(index)}
-                          onDropOn={() => {
-                            if (dragFrom !== null) {
-                              move(dragFrom, index);
-                              setSelected(index);
-                            }
-                            setDragFrom(null);
-                          }}
-                        />
-                      ))}
-                      {photos.length < MAX_PHOTOS && (
-                        <button
-                          type="button"
-                          onClick={() => fileInput.current?.click()}
-                          className="flex h-[76px] w-[62px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-dashline text-[11px] text-ink-3 transition hover:border-ink/40 dark:border-zinc-700"
-                        >
-                          <ImagePlus className="h-5 w-5" aria-hidden="true" />
-                          Add
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <span className="text-[12.5px] font-medium text-ink-3 dark:text-zinc-400">Shape</span>
-                      {ASPECTS.map((option) => (
-                        <button
-                          key={option.value}
-                          type="button"
-                          onClick={() => setAspect(option.value)}
-                          aria-pressed={aspect === option.value}
-                          className={cx(
-                            "rounded-full px-3 py-1.5 text-[12.5px] font-medium transition",
-                            aspect === option.value
-                              ? "bg-ink text-canvas-2 dark:bg-zinc-100 dark:text-zinc-900"
-                              : "bg-black/[0.04] text-ink-2 hover:bg-black/[0.08] dark:bg-white/5 dark:text-zinc-300",
-                          )}
-                        >
-                          {option.label} <span className="opacity-60">{option.value}</span>
-                        </button>
-                      ))}
-                    </div>
-
-                    {current && (
-                      <label className="mt-4 block">
-                        <span className="flex items-center gap-2 text-[13px] font-medium">
-                          Describe photo {selected + 1} for people who can't see it
-                          {current.altSuggested && (
-                            <Pill tone="brand">
-                              <Sparkles className="h-3 w-3" aria-hidden="true" /> Suggested
-                            </Pill>
-                          )}
-                        </span>
-                        <textarea
-                          rows={2}
-                          maxLength={500}
-                          value={current.altText}
-                          onChange={(e) => setAlt(current.key, e.target.value)}
-                          placeholder={photoState(current) === "ready" && !aiOff ? "Writing a description…" : "A person laughing on a beach at sunset"}
-                          className={`${inputClass} mt-1.5 resize-none`}
-                        />
-                      </label>
-                    )}
-                  </div>
-                )}
-              </Surface>
-
-              {/* ── Words and posting ── */}
-              <div className="space-y-4">
+              <div className="min-w-0 space-y-4">
                 <Surface className="p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-2">
                     <label htmlFor="caption" className="text-[13px] font-medium">
-                      Caption
+                      {photos.length ? "Caption" : "Post text"}
                     </label>
                     <span className={cx("font-mono text-[11px]", caption.length > CAPTION_LIMIT ? "text-coral-d" : "text-ink-4")}>
                       {caption.length}/{CAPTION_LIMIT}
@@ -399,25 +277,46 @@ function Composer() {
                   </div>
                   <textarea
                     id="caption"
-                    rows={5}
+                    rows={photos.length ? 5 : 8}
                     value={caption}
                     onChange={(e) => setCaption(e.target.value)}
-                    placeholder="Say something about it — #tags and @mentions work."
+                    placeholder="What would you like to share?"
                     className={`${inputClass} mt-1.5 resize-y`}
                   />
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                    <Btn variant="brand" size="sm" onClick={writeCaption} loading={writing} disabled={aiOff || photos.length === 0}>
-                      {!writing && <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
-                      {caption.trim() ? "Write it for me" : "Write a caption"}
-                    </Btn>
-                    <span className="text-[12px] text-ink-3 dark:text-zinc-400">
-                      {aiOff
-                        ? "Suggestions aren't switched on here yet."
-                        : aiLeft !== null
-                          ? `${aiLeft} AI ${aiLeft === 1 ? "run" : "runs"} left this month`
-                          : "Uses one AI run. Your words, if any, guide it."}
-                    </span>
-                  </div>
+                  {photos.length > 0 ? (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <Btn variant="brand" size="sm" onClick={writeCaption} loading={writing} disabled={aiOff || Boolean(problem) || preparing}>
+                        {!writing && <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+                        {caption.trim() ? "Write it for me" : "Write a caption"}
+                      </Btn>
+                      <span className="text-[12px] text-ink-3 dark:text-zinc-400">
+                        {aiOff
+                          ? "Suggestions aren't switched on here yet."
+                          : aiLeft !== null
+                            ? `${aiLeft} AI ${aiLeft === 1 ? "run" : "runs"} left this month`
+                            : "Uses one AI run. Your words, if any, guide it."}
+                      </span>
+                    </div>
+                  ) : uploadsEnabled && (
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragging(true);
+                      }}
+                      onDragLeave={() => setDragging(false)}
+                      onDrop={onDrop}
+                      className={cx(
+                        "mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3",
+                        dragging ? "border-violetBrand bg-lilac-2/60" : "border-dashline dark:border-zinc-700",
+                      )}
+                    >
+                      <Btn variant="soft" size="sm" onClick={() => fileInput.current?.click()}>
+                        <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                        Add photos
+                      </Btn>
+                      <span className="text-[12px] text-ink-3 dark:text-zinc-400">Optional · up to {MAX_PHOTOS}</span>
+                    </div>
+                  )}
                   {tags.length > 0 && (
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       <span className="text-[12px] text-ink-3">Tags:</span>
@@ -437,7 +336,110 @@ function Composer() {
                     </div>
                   )}
                 </Surface>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept={PHOTO_ACCEPT}
+                  multiple
+                  hidden
+                  disabled={!uploadsEnabled}
+                  onChange={(e) => {
+                    onFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                {photos.length > 0 && (
+                  <Surface className="p-4 sm:p-5">
+                    <div
+                      onDragOver={(e) => {
+                        if (dragFrom === null) e.preventDefault();
+                      }}
+                      onDrop={(e) => dragFrom === null && onDrop(e)}
+                    >
+                      {current && <FocalStage photo={current} aspect={aspect} onFocal={(x, y) => setFocal(current.key, x, y)} />}
 
+                      <div className="mt-3 flex flex-wrap gap-2" role="list" aria-label="Photos in this post">
+                        {photos.map((photo, index) => (
+                          <Thumb
+                            key={photo.key}
+                            photo={photo}
+                            index={index}
+                            count={photos.length}
+                            selected={index === selected}
+                            onSelect={() => setSelected(index)}
+                            onRemove={() => remove(photo.key)}
+                            onMove={(to) => {
+                              move(index, to);
+                              setSelected(to);
+                            }}
+                            onDragStart={() => setDragFrom(index)}
+                            onDropOn={() => {
+                              if (dragFrom !== null) {
+                                move(dragFrom, index);
+                                setSelected(index);
+                              }
+                              setDragFrom(null);
+                            }}
+                          />
+                        ))}
+                        {uploadsEnabled && photos.length < MAX_PHOTOS && (
+                          <button
+                            type="button"
+                            onClick={() => fileInput.current?.click()}
+                            className="flex h-[76px] w-[62px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-dashline text-[11px] text-ink-3 transition hover:border-ink/40 dark:border-zinc-700"
+                          >
+                            <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                            Add
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        <span className="text-[12.5px] font-medium text-ink-3 dark:text-zinc-400">Shape</span>
+                        {ASPECTS.map((option) => (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => setAspect(option.value)}
+                            aria-pressed={aspect === option.value}
+                            className={cx(
+                              "rounded-full px-3 py-1.5 text-[12.5px] font-medium transition",
+                              aspect === option.value
+                                ? "bg-ink text-canvas-2 dark:bg-zinc-100 dark:text-zinc-900"
+                                : "bg-black/[0.04] text-ink-2 hover:bg-black/[0.08] dark:bg-white/5 dark:text-zinc-300",
+                            )}
+                          >
+                            {option.label} <span className="opacity-60">{option.value}</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      {current && (
+                        <label className="mt-4 block">
+                          <span className="flex items-center gap-2 text-[13px] font-medium">
+                            Describe photo {selected + 1} for people who can't see it
+                            {current.altSuggested && (
+                              <Pill tone="brand">
+                                <Sparkles className="h-3 w-3" aria-hidden="true" /> Suggested
+                              </Pill>
+                            )}
+                          </span>
+                          <textarea
+                            rows={2}
+                            maxLength={500}
+                            value={current.altText}
+                            onChange={(e) => setAlt(current.key, e.target.value)}
+                            placeholder={photoState(current) === "ready" && !aiOff ? "Writing a description…" : "A person laughing on a beach at sunset"}
+                            className={`${inputClass} mt-1.5 resize-none`}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </Surface>
+                )}
+              </div>
+
+              <div className="min-w-0 space-y-4">
                 <Surface className="space-y-3 p-4 sm:p-5">
                   <Toggle
                     checked={askSupport}
@@ -469,6 +471,11 @@ function Composer() {
 
                 <Surface className="p-4 sm:p-5">
                   {notice && <p className="mb-2 text-[12.5px] text-ink-3">{notice}</p>}
+                  {showEmptyError && empty && (
+                    <div className="mb-3">
+                      <ErrorNote message={uploadsEnabled ? "Write a post or add a photo." : "Write some text for your post."} />
+                    </div>
+                  )}
                   {error && (
                     <div className="mb-3">
                       <ErrorNote message={error.message} upgrade={error.upgrade} />
@@ -694,7 +701,7 @@ function Thumb({
       <button
         type="button"
         onClick={onRemove}
-        className="absolute right-0.5 top-0.5 rounded-full bg-black/60 p-1 text-white opacity-0 transition focus:opacity-100 group-hover:opacity-100"
+        className="absolute right-0.5 top-0.5 rounded-full bg-black/60 p-1 text-white"
         aria-label={`Remove photo ${index + 1}`}
       >
         <Trash2 className="h-3 w-3" />
