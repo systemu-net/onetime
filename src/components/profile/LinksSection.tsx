@@ -1,11 +1,15 @@
 // The Links section of a creator's page: the links they chose to show,
 // pinned ones first with a crown. Every link goes through its thin.ly short
-// address, so each click is counted.
+// address, so each click is counted. (So on iPhone a row opens the site in
+// the browser even when it's a LinkedIn or Instagram address: iPhone only
+// hands an address to its app when nothing redirects first. The social
+// icons link straight to the app's address.)
 import { SHORT_URL } from "@/apis/config";
 import type { Accent, ProfileLinkRow } from "@/types";
 import { ArrowUpRight, Crown, Link2 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { formatCount, toneFor, twoDigits } from "./format";
+import OutboundLink from "./OutboundLink";
 
 function Sparkline({ data, accent }: { data: number[]; accent: Accent }) {
   // No recent clicks: empty bars would only be noise.
@@ -23,11 +27,9 @@ function Sparkline({ data, accent }: { data: number[]; accent: Accent }) {
 export function LinkRow({ link, index }: { link: ProfileLinkRow; index: number }) {
   const tone = toneFor(link.slug || link.title);
   return (
-    <a
+    <OutboundLink
       className={`tlp-row${link.pinned ? " tlp-row--pinned" : ""}`}
       href={`${SHORT_URL}/${link.slug}`}
-      target="_blank"
-      rel="noopener noreferrer"
       style={{ "--row-accent": `var(--${tone}-d)` } as CSSProperties}
     >
       <span className="tlp-row-index">{twoDigits(index)}</span>
@@ -49,7 +51,7 @@ export function LinkRow({ link, index }: { link: ProfileLinkRow; index: number }
       <span className="tlp-row-go">
         <ArrowUpRight size={18} strokeWidth={2} />
       </span>
-    </a>
+    </OutboundLink>
   );
 }
 
