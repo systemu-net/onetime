@@ -70,6 +70,6 @@ export function pageSections(input: SectionInput): Sections {
     wall,
     heroSupport,
     heroJoin,
-    showBar: !owner && support === "card",
+    showBar: !owner && (support === "card" || members === "tiers"),
   };
 }

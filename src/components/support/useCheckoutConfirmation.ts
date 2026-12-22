@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
+import { pollConfirmation, type Confirm, type Confirmation } from "./checkoutConfirmation";
 
 // A return URL isn't proof of payment. Both Stripe flows can get back
 // before the webhook settles, so give the API a bounded time to confirm.
-export function useCheckoutConfirmation<T extends { status: "active" | "paid" | "pending" | "failed" }>(
+export function useCheckoutConfirmation<T extends Confirmation>(
   sessionId: string | null,
-  confirm: (sessionId: string) => Promise<T>,
+  confirm: Confirm<T>,
   onConfirmed?: () => void,
 ) {
   const [result, setResult] = useState<T | null>(null);
@@ -14,34 +15,11 @@ export function useCheckoutConfirmation<T extends { status: "active" | "paid" | 
     setUnavailable(false);
     if (!sessionId) return;
 
-    let cancelled = false;
-    let timer: number | undefined;
-    let attempts = 0;
-    const check = async () => {
-      attempts += 1;
-      let value: T;
-      try {
-        value = await confirm(sessionId);
-      } catch {
-        if (cancelled) return;
-        if (attempts < 3) timer = window.setTimeout(check, 1500);
-        else setUnavailable(true);
-        return;
-      }
-      if (cancelled) return;
-      if (value.status === "pending") {
-        if (attempts < 6) timer = window.setTimeout(check, 1500);
-        else setUnavailable(true);
-        return;
-      }
+    return pollConfirmation(sessionId, confirm, (value) => {
       setResult(value);
-      if (value.status !== "failed") onConfirmed?.();
-    };
-    void check();
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
+      setUnavailable(!value);
+      if (value?.status === "active" || value?.status === "paid") onConfirmed?.();
+    });
   }, [sessionId, confirm, onConfirmed]);
 
   return { result, unavailable };

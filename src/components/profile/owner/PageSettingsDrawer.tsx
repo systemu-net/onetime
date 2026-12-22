@@ -6,6 +6,7 @@ import { cx } from "@/components/copilot/classes";
 import { Drawer } from "@/components/copilot/ui";
 import { BILLING_ROUTE, EARNINGS_ROUTE, MEMBERS_ROUTE } from "@/routes";
 import { ArrowUpRight } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import HiddenWordsSettings from "@/components/social/HiddenWordsSettings";
 import HandleEditor from "./HandleEditor";
@@ -24,21 +25,24 @@ export default function PageSettingsDrawer({
 }) {
   const { token, payload, save, patchPayload, refreshPublic } = useOwnerPage();
 
+  const [savingVisibility, setSavingVisibility] = useState(false);
   const isPublic = payload.is_public !== false;
   const setPublic = async (on: boolean) => {
-    patchPayload((page) => ({ ...page, is_public: on }));
+    setSavingVisibility(true);
     try {
       await save("page's visibility", () => updateProfile(token, { privacy: { is_public: on } }), () => setPublic(on));
+      // ShopEditor reloads the catalog on is_public changes. Wait until the
+      // server has committed visibility before requesting payment readiness.
+      if (on) {
+        patchPayload((page) => ({ ...page, is_public: true }));
+        await refreshPublic(["support", "members_live", "shop"]).catch(() => toast("Page published. Reload to refresh support settings."));
+      } else {
+        patchPayload((page) => ({ ...page, is_public: false, support: null, members_live: false, shop: [] }));
+      }
     } catch {
-      patchPayload((page) => ({ ...page, is_public: !on }));
-      return;
-    }
-    // A private page cannot collect payments. Only the server can say if
-    // Stripe is ready again when a creator makes the page public.
-    if (!on) {
-      patchPayload((page) => ({ ...page, support: null, members_live: false, shop: [] }));
-    } else {
-      await refreshPublic(["support", "members_live", "shop"]).catch(() => toast("Page published. Reload to refresh support settings."));
+      // The owner bar shows the save error and offers a retry.
+    } finally {
+      setSavingVisibility(false);
     }
   };
 
@@ -67,7 +71,14 @@ export default function PageSettingsDrawer({
           Who can see it
         </h3>
         <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-xl border border-dashline bg-canvas-2 p-3.5 dark:border-zinc-700 dark:bg-zinc-900">
-          <input type="checkbox" className="peer sr-only" checked={isPublic} onChange={(event) => setPublic(event.target.checked)} />
+          <input
+            type="checkbox"
+            className="peer sr-only"
+            checked={isPublic}
+            disabled={savingVisibility}
+            aria-busy={savingVisibility}
+            onChange={(event) => void setPublic(event.target.checked)}
+          />
           <span
             aria-hidden="true"
             className="mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-black/15 p-0.5 transition peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-violetBrand dark:bg-white/15 dark:peer-checked:bg-zinc-100"

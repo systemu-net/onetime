@@ -237,7 +237,10 @@ export default function PublicProfile({
   const live = visibleLinks(profile.links);
   const funding = profile.support;
   const contributionCount = funding?.supporters_count ?? 0;
-  const mobileBar = !wide && showBar && supportLabel && funding;
+  const mobileBar = !wide && showBar && hasSheet;
+  const supportAction = mobileBar && supportLabel && funding
+    ? `${supportLabel} · ${money(availablePicks(funding)[0] * funding.unit_price_cents, funding.currency)}`
+    : null;
   const showTiers = Boolean(members && (sheetSection === "members" || !support));
   const showStats = Boolean(postsCount || followersCount || onFollowersClick || contributionCount || live.length);
 
@@ -469,10 +472,10 @@ export default function PublicProfile({
         <>
           {mobileBar && (
             <SupportBar
-              label={`${supportLabel} · ${money(availablePicks(funding)[0] * funding.unit_price_cents, funding.currency)}`}
+              label={supportAction ?? "Membership"}
               accent={profile.accent}
-              onOpen={() => reveal("support")}
-              onJoin={joinLabel ? () => reveal("members") : undefined}
+              onOpen={() => reveal(supportAction ? "support" : "members")}
+              onJoin={supportAction && joinLabel ? () => reveal("members") : undefined}
             />
           )}
           <SupportSheet

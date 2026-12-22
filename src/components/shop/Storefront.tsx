@@ -1,6 +1,7 @@
 import { checkout, confirmGuestOrder, confirmOrder, guestRecoveryUrl, type Listing } from "@/apis/shop";
 import { Btn, CopyButton, Drawer, ErrorNote } from "@/components/copilot/ui";
 import { useCheckoutConfirmation } from "@/components/support/useCheckoutConfirmation";
+import { useCheckoutRedirect } from "@/components/support/useCheckoutRedirect";
 import { FAN_HOME_ROUTE } from "@/routes";
 import { money } from "@/utils/money";
 import { Brush, CheckCircle2, Clock3, Download, LockKeyhole, Mail, ShoppingBag } from "lucide-react";
@@ -53,7 +54,7 @@ function Product({
   onClose: () => void;
 }) {
   const [brief, setBrief] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useCheckoutRedirect(false);
   const [error, setError] = useState("");
   const custom = item.kind === "commission";
   const guest = !signedIn && !custom && !owner;
@@ -165,7 +166,7 @@ function GuestReceipt({ sessionId }: { sessionId: string | null }) {
 }
 
 function Receipt({ token, sessionId }: { token?: string; sessionId: string | null }) {
-  const confirm = useCallback((id: string) => confirmOrder(token!, id), [token]);
+  const confirm = useCallback((id: string, signal: AbortSignal) => confirmOrder(token!, id, signal), [token]);
   const { result, unavailable } = useCheckoutConfirmation(token ? sessionId : null, confirm);
   if (!token) return <p role="status">Sign in with the account used at checkout to see your order.</p>;
   if (!sessionId || unavailable || result?.status === "failed")

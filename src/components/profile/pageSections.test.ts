@@ -72,8 +72,13 @@ describe("support and membership", () => {
   test("closing payments keeps existing memberships and owner controls available", () => {
     const support = { live: false, wallCount: 0 };
     assert.equal(sections({ support, mode: "owner" }).members, "tiers");
-    assert.equal(sections({ support, members: { ...base.members, isMember: true } }).members, "tiers");
-    assert.equal(sections({ support, members: { ...base.members, returning: true } }).members, "tiers");
+    for (const members of [{ ...base.members, isMember: true }, { ...base.members, tiersCount: 0, returning: true }]) {
+      const s = sections({ support, members });
+      assert.equal(s.members, "tiers");
+      assert.equal(s.showBar, true);
+      assert.equal(s.heroSupport, null);
+      assert.equal(s.heroJoin, null);
+    }
   });
 
   test("the owner gets prompts to set up what's missing, and no bottom bar (the $ at the top opens them)", () => {

@@ -19,6 +19,7 @@ import { currencySymbol, money } from "@/utils/money";
 import { Heart, Lock, PartyPopper, Repeat } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useCheckoutConfirmation } from "./useCheckoutConfirmation";
+import { useCheckoutRedirect } from "./useCheckoutRedirect";
 import { useSearchParams } from "react-router-dom";
 
 function plural(unit: string, quantity: number): string {
@@ -68,9 +69,9 @@ export default function SupportCard({
   // A signed-in contribution can include a profile name even if the name field is blank.
   const [privateChoice, setPrivateChoice] = useState<boolean | null>(null);
   const isPrivate = privateChoice ?? Boolean(token);
-  const [paying, setPaying] = useState(false);
+  const [paying, setPaying] = useCheckoutRedirect(false);
   const [error, setError] = useState<string | null>(null);
-  const confirm = useCallback((id: string) => confirmSupport(handle, id), [handle]);
+  const confirm = useCallback((id: string, signal: AbortSignal) => confirmSupport(handle, id, signal), [handle]);
   const { result: confirmation, unavailable } = useCheckoutConfirmation(returned === "success" ? sessionId : null, confirm, onConfirmed);
   const [monthlySelected, setMonthlySelected] = useState(false);
   const everyMonth = Boolean(monthly && monthlySelected);

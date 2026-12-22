@@ -14,11 +14,12 @@ import type {
 import { ApiError } from "./copilot";
 import { API_URL } from "./config";
 
-async function call<T>(method: string, path: string, token?: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, path: string, token?: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
       method,
+      signal,
       headers: {
         Accept: "application/json",
         ...(token ? { Authorization: token } : {}),
@@ -94,8 +95,9 @@ export function startSupportCheckout(handle: string, request: CheckoutRequest, t
   return call("POST", `/api/v1/profiles/${encodeURIComponent(handle)}/support`, token, request);
 }
 
-export function confirmSupport(handle: string, sessionId: string): Promise<SupportConfirmation> {
-  return call("GET", `/api/v1/profiles/${encodeURIComponent(handle)}/support/confirm?session_id=${encodeURIComponent(sessionId)}`);
+export function confirmSupport(handle: string, sessionId: string, signal: AbortSignal): Promise<SupportConfirmation> {
+  const path = `/api/v1/profiles/${encodeURIComponent(handle)}/support/confirm?session_id=${encodeURIComponent(sessionId)}`;
+  return call("GET", path, undefined, undefined, signal);
 }
 
 /** A page of a creator's supporters wall, in the visitor's chosen order. */

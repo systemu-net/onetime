@@ -105,14 +105,16 @@ export const checkout = (token: string | undefined, item: Listing, brief: string
     }),
   });
 
-export const confirmOrder = (token: string, sessionId: string) =>
+export const confirmOrder = (token: string, sessionId: string, signal: AbortSignal) =>
   call<{ status: "paid" | "pending" | "failed"; order: Order | null }>(`${orders}/confirm?session_id=${encodeURIComponent(sessionId)}`, {
     token,
+    signal,
   });
 
-export const confirmGuestOrder = (sessionId: string) =>
+export const confirmGuestOrder = (sessionId: string, signal: AbortSignal) =>
   call<{ status: "paid" | "pending" | "failed"; order_number?: number }>(
     `${orders}/confirm?guest=1&session_id=${encodeURIComponent(sessionId)}`,
+    { signal },
   );
 
 export const guestRecoveryUrl = (number?: number) => `${API_URL}/shop/download${number ? "?order=" + number : ""}`;

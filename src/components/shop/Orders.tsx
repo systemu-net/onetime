@@ -1,5 +1,6 @@
 import { downloadOrder, fileAccept, fileHint, fulfillOrder, getOrders, maxFileBytes, type Order } from "@/apis/shop";
 import { Btn, ErrorNote } from "@/components/copilot/ui";
+import { useSessionKey } from "@/hooks/useSessionKey";
 import { money } from "@/utils/money";
 import { Download, PackageCheck, Play, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -101,6 +102,11 @@ export function OrderRow({
 }
 
 export default function Orders({ token, sales = false }: { token: string; sales?: boolean }) {
+  const session = useSessionKey(token);
+  return <OrderList key={`${session}:${sales}`} token={token} sales={sales} />;
+}
+
+function OrderList({ token, sales }: { token: string; sales: boolean }) {
   const [rows, setRows] = useState<Order[]>([]);
   const [next, setNext] = useState<number | null>(null);
   const [cursor, setCursor] = useState<number>();

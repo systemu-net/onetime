@@ -9,6 +9,7 @@ import { money, moneyPer } from "@/utils/money";
 import { Check, Crown, PartyPopper } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import { useCheckoutConfirmation } from "@/components/support/useCheckoutConfirmation";
+import { useCheckoutRedirect } from "@/components/support/useCheckoutRedirect";
 import { Link, useSearchParams } from "react-router-dom";
 import "../posts/posts.css";
 
@@ -41,9 +42,9 @@ export default function MembersSection({
   const returning = params.get("membership") === "success";
   const sessionId = returning ? params.get("session_id") : null;
   const cancelled = params.get("membership") === "cancelled";
-  const confirm = useCallback((id: string) => confirmMembership(token ?? "", handle, id), [token, handle]);
+  const confirm = useCallback((id: string, signal: AbortSignal) => confirmMembership(token ?? "", handle, id, signal), [token, handle]);
   const { result: returned, unavailable } = useCheckoutConfirmation(token ? sessionId : null, confirm, onConfirmed);
-  const [joining, setJoining] = useState<number | null>(null);
+  const [joining, setJoining] = useCheckoutRedirect<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const join = async (tierId: number) => {
@@ -83,6 +84,9 @@ export default function MembersSection({
             ? "Sign in to check your membership."
             : "We couldn't confirm your membership yet. Check your receipt before trying again."}
           <Link to={FAN_HOME_ROUTE}>Your creators</Link>
+          <button type="button" className="tlp-chip" onClick={dismiss}>
+            Done
+          </button>
         </p>
       ) : (
         returning && (
