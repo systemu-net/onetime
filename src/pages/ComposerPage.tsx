@@ -1,24 +1,23 @@
 // Text and optional photos. Photos upload the moment they're added; alt text is suggested as they
 // arrive; "Write a caption" asks Claude for one. Post now, schedule it, or keep
-// it as a draft. Afterwards: the link, the QR code and a story image.
+// it as a draft. Sharing is available from the post menu on the creator's page.
 //
 // The same page edits a post: /posts/:id/edit.
 import { listTiers } from "@/apis/memberships";
 import { createPost, describePhotos, getPost, PostApiError, PHOTO_ACCEPT, suggestCaption, updatePost } from "@/apis/posts";
 import MainLayout from "@/components/layouts/MainLayout";
 import { cx, inputClass } from "@/components/copilot/classes";
-import { Btn, BtnLink, ErrorNote, Pill, Surface } from "@/components/copilot/ui";
-import ShareSheet from "@/components/posts/ShareSheet";
+import { Btn, ErrorNote, Pill, Surface } from "@/components/copilot/ui";
 import { type ComposerPhoto, MAX_PHOTOS, photoSrc, photoState, usePhotoUploads } from "@/components/posts/composer/usePhotoUploads";
-import { dayKey, futureInput } from "@/components/posts/calendar/calendarDates";
+import { futureInput } from "@/components/posts/calendar/calendarDates";
 import { capMessage, capReached, schedulingCap } from "@/components/posts/calendar/schedulingCap";
-import { calendarPath, DASHBOARD_ROUTE, PLANS_ROUTE, postPath, POST_NEW_ROUTE, profilePath } from "@/routes";
+import { DASHBOARD_ROUTE, PLANS_ROUTE, profilePath } from "@/routes";
 import type { StudioTier } from "@/types/memberships";
 import type { ComposeRequest, PostAspect, PostStatus, StudioPost } from "@/types/posts";
 import type { CommentsMode } from "@/types/social";
 import { moneyPer } from "@/utils/money";
 import { getCachedUser } from "@/utils/userCache";
-import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import { type DragEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useCookies } from "react-cookie";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -77,7 +76,6 @@ function Composer() {
   const [error, setError] = useState<{ message: string; upgrade?: boolean } | null>(null);
   const [showEmptyError, setShowEmptyError] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [done, setDone] = useState<StudioPost | null>(null);
 
   const [writing, setWriting] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
@@ -213,17 +211,8 @@ function Composer() {
     setSaving(target);
     try {
       const post = editing ? await updatePost(token, editing.id, body) : await createPost(token, body);
-      // Back to the page, where posts are managed (a draft opens the drafts).
-      if (target === "draft") {
-        navigate(`${myPage}?status=draft`, { replace: true });
-        return;
-      }
-      // Changes to a post that's already out: back to the page.
-      if (editing && (editing.status === "published" || editing.status === "archived")) {
-        navigate(editing.status === "archived" ? `${myPage}?status=archived` : myPage, { replace: true });
-        return;
-      }
-      setDone(post);
+      // Published posts appear on the profile; other posts live in their owner's lists.
+      navigate(post.status === "published" ? myPage : `${myPage}?status=${post.status}`, { replace: true });
     } catch (err) {
       setError({ message: err instanceof PostApiError ? err.message : "That didn't save. Try again." });
     } finally {
@@ -235,8 +224,6 @@ function Composer() {
     discardUnposted();
     navigate(myPage);
   };
-
-  if (done) return <Done post={done} handle={handle} name={user?.name || handle} />;
 
   return (
     <MainLayout>
@@ -854,55 +841,5 @@ function WhoCanComment({ mode, onChange }: { mode: CommentsMode; onChange: (mode
       </div>
       <p className="mt-2 text-[12.5px] text-ink-3 dark:text-zinc-400">{chosen.hint}</p>
     </fieldset>
-  );
-}
-
-function Done({ post, handle, name }: { post: StudioPost; handle: string; name: string }) {
-  const scheduled = post.status === "scheduled";
-  return (
-    <MainLayout>
-      <div className="tly-ui min-h-full bg-canvas font-sans text-ink dark:bg-zinc-950 dark:text-zinc-100">
-        <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-6 sm:px-7">
-          <Surface className="p-6 sm:p-8">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-mint-2 text-mint-d" aria-hidden="true">
-                <Check className="h-6 w-6" />
-              </span>
-              <div>
-                <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em]">
-                  {scheduled ? "Scheduled" : "It's on your page"}
-                </h1>
-                <p className="text-[13.5px] text-ink-3 dark:text-zinc-400">
-                  {scheduled && post.scheduled_at
-                    ? `It goes out ${new Date(post.scheduled_at).toLocaleString(undefined, { weekday: "long", hour: "numeric", minute: "2-digit", month: "short", day: "numeric" })}. Its link works from now on.`
-                    : "Share it anywhere: every click and supporter it brings shows in your numbers."}
-                </p>
-              </div>
-            </div>
-            <div className="mt-6">
-              <ShareSheet post={post} handle={handle} name={name} />
-            </div>
-            <div className="mt-6 flex flex-wrap gap-2 border-t border-dashline pt-5 dark:border-zinc-800">
-              {post.code && !scheduled && (
-                <BtnLink to={postPath(handle, post.code)} variant="primary">
-                  See it
-                </BtnLink>
-              )}
-              {scheduled && post.scheduled_at && (
-                <BtnLink to={calendarPath(dayKey(new Date(post.scheduled_at)))} variant="primary">
-                  See it on your calendar
-                </BtnLink>
-              )}
-              <BtnLink to={scheduled ? `${profilePath(handle)}?status=scheduled` : profilePath(handle)} variant="soft">
-                Back to your page
-              </BtnLink>
-              <BtnLink to={POST_NEW_ROUTE} variant="ghost">
-                New post
-              </BtnLink>
-            </div>
-          </Surface>
-        </div>
-      </div>
-    </MainLayout>
   );
 }

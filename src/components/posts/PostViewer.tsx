@@ -109,6 +109,7 @@ export default function PostViewer({
   const counted = useRef(new Set<string>());
   const closeButton = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
+  const startedOnBackdrop = useRef(false);
   const [post, setPost] = useState<FullPost | null>(null);
   const [missing, setMissing] = useState(false);
   const [supporting, setSupporting] = useState<FullPost | null>(null);
@@ -233,7 +234,22 @@ export default function PostViewer({
   );
 
   return (
-    <div ref={dialog} tabIndex={-1} className="tlp-viewer" role="dialog" aria-modal="true" aria-label={`Post by @${handle}`} onKeyDown={onKey}>
+    <div
+      ref={dialog}
+      tabIndex={-1}
+      className="tlp-viewer"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Post by @${handle}`}
+      onKeyDown={onKey}
+      onPointerDownCapture={(event) => {
+        // Selecting text inside the post and releasing outside is not a backdrop click.
+        startedOnBackdrop.current = event.target === event.currentTarget;
+      }}
+      onClick={(event) => {
+        if (startedOnBackdrop.current && event.target === event.currentTarget) onClose();
+      }}
+    >
       <button type="button" className="tlp-viewer-close" onClick={onClose} ref={closeButton} aria-label="Close">
         <X size={20} />
       </button>
