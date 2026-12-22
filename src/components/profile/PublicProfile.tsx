@@ -41,6 +41,7 @@ import LinksSection from "./LinksSection";
 import OutboundLink from "./OutboundLink";
 import type { PageTab } from "./pageSections";
 import ProfileCover from "./ProfileCover";
+import ProfileDivider from "./ProfileDivider";
 import { SOCIAL_PLATFORM_MAP, SOCIAL_PLATFORMS, socialHref } from "./socialPlatforms";
 import SupportBar from "./SupportBar";
 import { availablePicks } from "@/components/support/amounts";
@@ -270,7 +271,7 @@ export default function PublicProfile({
 
   const main = tabList.length > 0 && (
     <div className="tlp-main">
-      {highlights && <div className="tlp-highlights-band">{highlights}</div>}
+      {highlights ? <div className="tlp-highlights-band">{highlights}</div> : <ProfileDivider />}
       {tabList.length > 1 && (
         <nav className="tlp-tabs" aria-label="Page sections">
           {tabList.map((key) => {
