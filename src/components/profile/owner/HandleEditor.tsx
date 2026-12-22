@@ -5,6 +5,7 @@
 import { checkHandle, updateProfile } from "@/apis/profile";
 import { cx, inputClass } from "@/components/copilot/classes";
 import { Btn } from "@/components/copilot/ui";
+import { handleCharacters, typedUnusable } from "@/utils/handles";
 import { getCachedUser, setCachedUser } from "@/utils/userCache";
 import { Check, Loader2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -14,7 +15,7 @@ import { useOwnerPage } from "./ownerContext";
 const HANDLE_REASONS: Record<string, string> = {
   too_short: "Use at least 2 characters.",
   too_long: "Use 30 characters at most.",
-  invalid: "Use letters, numbers, dots, dashes and underscores.",
+  invalid: "Use letters a–z, numbers, dots, dashes and underscores.",
   reserved: "That address is reserved.",
   taken: "Someone already has that address.",
 };
@@ -37,11 +38,19 @@ export default function HandleEditor({
   const [check, setCheck] = useState<CheckState>({ state: "idle" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The last thing typed can't be in an address. Says which characters can, until something goes in.
+  const [refused, setRefused] = useState(false);
   const changed = handle !== payload.handle.toLowerCase() && handle !== payload.handle;
+
+  const type = (typed: string) => {
+    setRefused(typedUnusable(typed, handle));
+    setHandle(handleCharacters(typed));
+  };
 
   useEffect(() => {
     if (!open) return;
     setHandle(payload.handle);
+    setRefused(false);
     setCheck({ state: "idle" });
     setError(null);
   }, [open, payload.handle]);
@@ -99,7 +108,7 @@ export default function HandleEditor({
         <input
           id={`${id}-handle`}
           value={handle}
-          onChange={(event) => setHandle(event.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""))}
+          onChange={(event) => type(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
@@ -107,26 +116,30 @@ export default function HandleEditor({
             }
           }}
           className={cx(inputClass, "border-0 bg-transparent pl-0.5 font-mono shadow-none focus:shadow-none dark:bg-transparent")}
+          autoComplete="off"
           autoCapitalize="off"
+          autoCorrect="off"
           spellCheck={false}
           aria-describedby={`${id}-note`}
         />
       </div>
       <p id={`${id}-note`} className={cx("mt-1.5 flex items-center gap-1.5 text-[12.5px]", check.state === "bad" ? "text-coral-d" : "text-ink-3")}>
-        {check.state === "checking" && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-        {check.state === "ok" && <Check className="h-3.5 w-3.5 text-mint-d" aria-hidden="true" />}
-        {check.state === "idle"
-          ? "Changing it changes your page's link: links you've already shared to the old address stop working."
-          : check.state === "checking"
-            ? "Checking…"
-            : check.message}
+        {!refused && check.state === "checking" && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+        {!refused && check.state === "ok" && <Check className="h-3.5 w-3.5 text-mint-d" aria-hidden="true" />}
+        {refused
+          ? HANDLE_REASONS.invalid
+          : check.state === "idle"
+            ? "Changing it changes your page's link: links you've already shared to the old address stop working."
+            : check.state === "checking"
+              ? "Checking…"
+              : check.message}
       </p>
       {changed && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Btn variant="primary" size="sm" disabled={check.state !== "ok"} loading={saving} onClick={saveHandle}>
             Save address
           </Btn>
-          <Btn variant="ghost" size="sm" onClick={() => setHandle(payload.handle)}>
+          <Btn variant="ghost" size="sm" onClick={() => type(payload.handle)}>
             Keep thin.ly/@{payload.handle}
           </Btn>
         </div>
