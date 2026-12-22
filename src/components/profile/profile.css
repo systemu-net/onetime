@@ -266,12 +266,25 @@
 .tlp-qr img { width: 92px; height: 92px; display: block; }
 .tlp-qr .tlp-eyebrow { font-size: 9px; letter-spacing: 0.16em; color: var(--ink-4); }
 
-.tlp-main { margin-top: 16px; }
-.tlp-highlights-band { margin-bottom: 10px; }
+.tlp-highlights-band { padding-top: 16px; margin-bottom: 10px; }
 .tlp-highlights-band .tlp-highlights { margin-bottom: 0; }
+
+/* Profiles without highlights get a compact, accent-coloured ribbon. */
+.tlp-divider {
+  display: grid;
+  place-items: center;
+  padding-block: clamp(10px, 2cqi, 14px);
+  pointer-events: none;
+}
+.tlp-divider svg {
+  width: min(78%, 420px);
+  color: color-mix(in srgb, var(--accent-d) 78%, #7554ff);
+  mask-image: linear-gradient(to right, transparent, #000 34% 66%, transparent);
+}
 
 /* ── Links ──────────────────────────────────────────────────────────────── */
 .tlp-links-section { margin-top: clamp(20px, 3cqi, 30px); scroll-margin-top: 80px; }
+.tlp-divider + .tlp-links-section { margin-top: 0; }
 .tlp-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .tlp-section-title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(20px, 3cqi, 26px); letter-spacing: -0.02em; }
 
