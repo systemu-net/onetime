@@ -2,7 +2,7 @@
 // register page check before asking the server.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { claimSearch, claimedHandle, cleanHandleInput, handleProblem } from "./handles.ts";
+import { claimSearch, claimedHandle, cleanHandleInput, handleProblem, typedUnusable } from "./handles.ts";
 
 describe("cleanHandleInput", () => {
   test("keeps what an address can hold, in lowercase", () => {
@@ -11,11 +11,42 @@ describe("cleanHandleInput", () => {
 
   test("drops an @, spaces and anything else an address can't have", () => {
     assert.equal(cleanHandleInput("@Mira's Bakery!"), "mirasbakery");
-    assert.equal(cleanHandleInput("café"), "caf");
+    assert.equal(cleanHandleInput("мира"), "");
+  });
+
+  test("writes accented letters as plain ones", () => {
+    assert.equal(cleanHandleInput("Café"), "cafe");
+    assert.equal(cleanHandleInput("José Muñoz"), "josemunoz");
+    assert.equal(cleanHandleInput("İpek.Çelik"), "ipek.celik");
   });
 
   test("stops at 30 characters", () => {
     assert.equal(cleanHandleInput("a".repeat(40)).length, 30);
+  });
+});
+
+describe("typedUnusable", () => {
+  test("true when the last thing typed was left out", () => {
+    assert.equal(typedUnusable("mira!", "mira"), true);
+    assert.equal(typedUnusable("mi ra", "mira"), true);
+    assert.equal(typedUnusable("м", ""), true);
+  });
+
+  test("true when none of what replaced the name can be used", () => {
+    assert.equal(typedUnusable("мира", "mira"), true);
+  });
+
+  test("false when something went in or was deleted", () => {
+    assert.equal(typedUnusable("mira.", "mira"), false);
+    assert.equal(typedUnusable("miraé", "mira"), false);
+    assert.equal(typedUnusable("mir", "mira"), false);
+    assert.equal(typedUnusable("", "mira"), false);
+    assert.equal(typedUnusable("José García", ""), false);
+  });
+
+  test("false for an @ in front, which the field already shows", () => {
+    assert.equal(typedUnusable("@", ""), false);
+    assert.equal(typedUnusable("@mira", "mira"), false);
   });
 });
 

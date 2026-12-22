@@ -10,9 +10,29 @@ const HANDLE_FORMAT = /^[a-z0-9_.-]+$/;
 /** Why the server would turn this down before anyone is asked, or null. */
 export type HandleProblem = "too_short" | "too_long" | "invalid";
 
-/** What someone typed, as an address can hold it: lowercase, and only letters, numbers, dots, dashes and underscores. */
+/** Lowercase, with the accents taken off: é is e. */
+function plainLetters(typed: string): string {
+  return typed.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+/** What someone typed, as an address can hold it: plain lowercase letters, numbers, dots, dashes and underscores. */
+export function handleCharacters(typed: string): string {
+  return plainLetters(typed).replace(/[^a-z0-9_.-]/g, "");
+}
+
+/** The same, cut to the longest an address can be. */
 export function cleanHandleInput(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9_.-]/g, "").slice(0, HANDLE_MAX);
+  return handleCharacters(value).slice(0, HANDLE_MAX);
+}
+
+/**
+ * True when what was just typed can't be in an address and nothing else went
+ * in, like the "!" in "mira!": the field says so, or the key seems broken. An
+ * @ in front is fine, since the field already shows one.
+ */
+export function typedUnusable(typed: string, handle: string): boolean {
+  const kept = handleCharacters(typed);
+  return (kept === handle || !kept) && plainLetters(typed).replace(/^@/, "") !== kept;
 }
 
 export function handleProblem(handle: string): HandleProblem | null {

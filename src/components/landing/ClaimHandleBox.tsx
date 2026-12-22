@@ -6,7 +6,7 @@
 import { checkHandleAvailability } from "@/apis/profile";
 import { buttonClass, cx } from "@/components/copilot/classes";
 import { REGISTER_ROUTE } from "@/routes";
-import { HANDLE_MAX, claimSearch, cleanHandleInput, handleProblem } from "@/utils/handles";
+import { HANDLE_MAX, claimSearch, cleanHandleInput, handleProblem, typedUnusable } from "@/utils/handles";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -14,7 +14,7 @@ import { useNavigate } from "react-router-dom";
 const REASONS: Record<string, string> = {
   too_short: "Use at least 2 characters.",
   too_long: "Use 30 characters at most.",
-  invalid: "Use letters, numbers, dots, dashes and underscores.",
+  invalid: "Use letters a–z, numbers, dots, dashes and underscores.",
   reserved: "That name is reserved. Try another.",
   taken: "Someone already has that name. Try another.",
 };
@@ -38,6 +38,8 @@ export default function ClaimHandleBox() {
   const [handle, setHandle] = useState("");
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const [nudge, setNudge] = useState(false);
+  // The last thing typed can't be in an address. Says which characters can, until something goes in.
+  const [refused, setRefused] = useState(false);
 
   useEffect(() => {
     setNudge(false);
@@ -69,6 +71,7 @@ export default function ClaimHandleBox() {
 
   const claim = (event: FormEvent) => {
     event.preventDefault();
+    setRefused(false);
     const problem = handle ? handleProblem(handle) : null;
     if (!handle || problem || status.state === "unavailable") {
       if (!handle) setNudge(true);
@@ -101,7 +104,10 @@ export default function ClaimHandleBox() {
             id={inputId}
             name="handle"
             value={handle}
-            onChange={(event) => setHandle(cleanHandleInput(event.target.value))}
+            onChange={(event) => {
+              setRefused(typedUnusable(event.target.value, handle));
+              setHandle(cleanHandleInput(event.target.value));
+            }}
             placeholder="yourname"
             maxLength={HANDLE_MAX}
             autoComplete="off"
@@ -127,7 +133,7 @@ export default function ClaimHandleBox() {
           unavailable ? "text-coral-d dark:text-coral" : "text-ink-3 dark:text-zinc-400",
         )}
       >
-        <StatusLine handle={handle} status={status} nudge={nudge} />
+        {refused ? REASONS.invalid : <StatusLine handle={handle} status={status} nudge={nudge} />}
       </p>
     </form>
   );
