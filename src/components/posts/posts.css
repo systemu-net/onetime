@@ -81,7 +81,7 @@
 .tlp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(2px, 0.6cqi, 6px); }
 .tlp-tile {
   position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden;
-  background: var(--canvas-1); border-radius: clamp(2px, 0.6cqi, 6px);
+  background: #fafafa; border-radius: clamp(2px, 0.6cqi, 6px);
   content-visibility: auto; contain-intrinsic-size: auto 300px;
 }
 .tlp-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s var(--ease-out), opacity 0.3s; }
@@ -89,7 +89,7 @@
 .tlp-tile-text {
   position: absolute; inset: 0; display: grid; align-items: center;
   container-type: inline-size; padding: 10%;
-  background: color-mix(in srgb, var(--accent, #7555ef) 10%, var(--canvas-2));
+  box-shadow: inset 0 0 0 1px #e5e5e5; border-radius: inherit;
   color: var(--ink-1); text-align: start;
 }
 .tlp-tile-text span {
@@ -115,6 +115,7 @@
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 .tlp-tile-badges svg { width: 18px; height: 18px; }
+.tlp-tile-text ~ .tlp-tile-badges { color: #525252; filter: none; }
 .tlp-grid-more { display: flex; justify-content: center; padding: 22px 0 6px; min-height: 40px; }
 .tlp-grid-empty {
   text-align: center; color: var(--ink-3); font-size: 14px; padding: 42px 16px;
@@ -142,12 +143,11 @@
 @media (hover: none) { .tlp-tile-menu-btn { opacity: 1; } }
 .tlp-tile--new {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  border: 1.5px dashed color-mix(in srgb, var(--accent-d) 45%, transparent);
-  background: var(--accent-3); color: var(--accent-d);
+  border: 1.5px dashed #a3a3a3; color: #525252;
   font-family: var(--font-sans); font-size: 14px; font-weight: 600; text-decoration: none;
 }
 .tlp-tile--new::after { display: none; }
-.tlp-tile--new:hover { background: color-mix(in srgb, var(--accent-3) 60%, #fff); }
+.tlp-tile--new:hover { background: #ededed; }
 .tlp-posts-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .tlp-posts-toolbar b { font-weight: 700; }
 .tlp-highlight-cell { position: relative; flex: 0 0 auto; }
