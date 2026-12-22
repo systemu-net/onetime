@@ -5,7 +5,7 @@
 import { cx } from "@/components/copilot/classes";
 import type { CalendarPost } from "@/types/posts";
 import { count } from "@/utils/money";
-import { Archive, ChevronRight, Clock, Crown, Eye, Heart, MessageCircle, Pin } from "lucide-react";
+import { Archive, ChevronRight, Clock, Crown, Eye, FileText, Heart, MessageCircle, Pin } from "lucide-react";
 import type { DragEvent, HTMLAttributes, KeyboardEvent, PointerEvent } from "react";
 import { describePost, firstLine, timeLabel } from "./calendarLabels";
 
@@ -63,7 +63,9 @@ function Cover({ post, className }: { post: CalendarPost; className: string }) {
         <img src={cover.src} alt="" loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
       ) : cover?.placeholder ? (
         <img src={cover.placeholder} alt="" draggable={false} className="absolute inset-0 h-full w-full scale-110 object-cover blur-md" />
-      ) : null}
+      ) : (
+        <FileText className="absolute inset-0 m-auto h-4 w-4 text-ink-4" aria-hidden="true" />
+      )}
     </span>
   );
 }

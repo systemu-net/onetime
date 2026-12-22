@@ -7,7 +7,7 @@
 //   Saved      the posts they bookmarked
 //   Creators   who they follow and support, the people they blocked, the
 //              comment emails switch, and (fans) a page of their own
-import { ArrowRight, Bookmark, Heart, Lock, Rss, ShoppingBag, Sparkles, Users } from "lucide-react";
+import { ArrowRight, Bookmark, Heart, Rss, ShoppingBag, Sparkles, Users } from "lucide-react";
 import Orders from "@/components/shop/Orders";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -29,6 +29,7 @@ import { Btn, ErrorNote, Skeleton } from "@/components/copilot/ui";
 import { useFanSession } from "@/components/fans/useFanSession";
 import HeldMemberships from "@/components/memberships/HeldMemberships";
 import PostPanel from "@/components/posts/PostPanel";
+import { Tile } from "@/components/posts/PostsSection";
 import type { RequireAccount } from "@/components/social/comments/CommentsList";
 import NotificationsBell from "@/components/social/NotificationsBell";
 import SearchButton from "@/components/discovery/SearchButton";
@@ -390,25 +391,9 @@ function SavedTab({ token }: { token: string }) {
   return (
     <div className="tlp">
       <div className="tlp-saved-grid">
-        {rows.map(({ handle, display_name, tile }) => {
-          const src = tile.cover?.src ?? tile.cover?.placeholder ?? null;
-          return (
-            <Link
-              key={`${handle}-${tile.code}`}
-              to={`/@${handle}/p/${tile.code}`}
-              className={cx("tlp-tile", tile.locked && "tlp-tile--locked")}
-              style={{ background: tile.cover?.color ?? undefined }}
-              aria-label={tile.locked ? `Members-only post by ${display_name}` : `${tile.cover?.alt ?? "Post"}, by ${display_name}`}
-            >
-              {src && <img src={src} alt="" loading="lazy" decoding="async" />}
-              {tile.locked && (
-                <span className="tlp-tile-lock" aria-hidden>
-                  <Lock size={22} />
-                </span>
-              )}
-            </Link>
-          );
-        })}
+        {rows.map(({ handle, display_name, tile }) => (
+          <Tile key={`${handle}-${tile.code}`} handle={handle} tile={tile} by={display_name} eager={false} />
+        ))}
       </div>
       {next && (
         <div className="tlp-grid-more">

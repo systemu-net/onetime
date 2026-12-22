@@ -189,6 +189,7 @@ function ReportCard({
   const [busy, setBusy] = useState<string | null>(null);
   // Phase 4: a reported comment. Acting on it takes the comment down.
   const comment = report.subject.type === "Comment";
+  const post = report.subject.type === "Post";
   const run = async (key: string, status: AdminReport["status"], makePrivate = false) => {
     setBusy(key);
     await onSettle(report, status, note, makePrivate);
@@ -203,11 +204,11 @@ function ReportCard({
             {report.urgent && <ShieldAlert className="h-4 w-4 text-coral" aria-hidden="true" />}
             <Pill tone={report.urgent ? "bad" : "neutral"}>{reasonLabel(report.reason)}</Pill>
             {report.open_reports_on_subject > 1 && <Pill tone="warn">{report.open_reports_on_subject} open reports</Pill>}
-            {comment && <Pill tone="neutral">comment</Pill>}
+            {(comment || post) && <Pill tone="neutral">{post ? "post" : "comment"}</Pill>}
             {comment && report.subject.state === "held" ? (
               <Pill tone="neutral">held by the creator's hidden words</Pill>
             ) : (
-              report.subject.public === false && <Pill tone="neutral">{comment ? "already removed" : "page is private"}</Pill>
+              report.subject.public === false && <Pill tone="neutral">{comment || post ? "already removed" : "page is private"}</Pill>
             )}
           </div>
           <div className="mt-2 font-semibold">
@@ -236,9 +237,9 @@ function ReportCard({
             className={inputClass}
           />
           <div className="flex flex-wrap gap-2">
-            {comment ? (
+            {comment || post ? (
               <Btn variant="danger" size="sm" loading={busy === "actioned"} onClick={() => void run("actioned", "actioned")}>
-                Remove the comment
+                {post ? "Remove post" : "Remove the comment"}
               </Btn>
             ) : (
               <>

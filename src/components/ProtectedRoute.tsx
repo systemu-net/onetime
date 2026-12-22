@@ -1,4 +1,5 @@
 import { getCurrentUserApi } from "@/apis/authentication";
+import { setCachedUser } from "@/utils/userCache";
 import { useCookies } from 'react-cookie';
 import { FAN_HOME_ROUTE, LOGIN_ROUTE } from '../routes';
 
@@ -52,6 +53,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
             navigate(FAN_HOME_ROUTE, { replace: true });
             return;
           }
+          setCachedUser(data.user);
           setUser(data.user);
           setCookie('email', data.user.email);
           setCookie('plan', data.user.plan);

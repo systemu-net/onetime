@@ -25,6 +25,7 @@ const NOTES = {
 export default function CoverEdit() {
   const { token, payload, save, patchPayload } = useOwnerPage();
   const photo = payload.cover_photo ?? null;
+  const uploadsEnabled = payload.photo_uploads_enabled === true;
   const status = payload.cover_photo_status ?? null;
   const input = useRef<HTMLInputElement>(null);
   const surface = useRef<HTMLDivElement>(null);
@@ -169,6 +170,7 @@ export default function CoverEdit() {
         ref={input}
         type="file"
         accept={PHOTO_ACCEPT}
+        disabled={!uploadsEnabled}
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
@@ -235,11 +237,13 @@ export default function CoverEdit() {
                       <span className="tlp-banner-label">Edit cover</span>
                     </MenuButton>
                     <MenuItems anchor="bottom end" className="tlp tly-ui tlp-menu font-sans">
-                      <MenuItem>
-                        <button type="button" className="tlp-menu-item" onClick={() => input.current?.click()}>
-                          <ImagePlus size={15} aria-hidden="true" /> Upload a new photo
-                        </button>
-                      </MenuItem>
+                      {uploadsEnabled && (
+                        <MenuItem>
+                          <button type="button" className="tlp-menu-item" onClick={() => input.current?.click()}>
+                            <ImagePlus size={15} aria-hidden="true" /> Upload a new photo
+                          </button>
+                        </MenuItem>
+                      )}
                       {open && photo && movable(photo) && (
                         <MenuItem>
                           <button type="button" className="tlp-menu-item" onClick={() => setMoving({ x: photo.focal_x, y: photo.focal_y })}>
@@ -256,7 +260,7 @@ export default function CoverEdit() {
                   </>
                 )}
               </Menu>
-            ) : (
+            ) : uploadsEnabled && (
               <button type="button" className="tlp-banner-btn" onClick={() => input.current?.click()} aria-label="Add cover photo">
                 <Camera size={15} aria-hidden="true" />
                 <span className="tlp-banner-label">Add cover photo</span>

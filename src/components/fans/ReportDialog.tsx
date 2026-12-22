@@ -1,4 +1,4 @@
-// "Report this page" and, from phase 4, "Report" on a comment
+// Report a page, post or comment
 // (CREATOR_PAGES.md §11). Anyone can report, signed in or not: someone who
 // sees something harmful shouldn't need an account to say so.
 import { FormEvent, useEffect, useState } from "react";
@@ -19,6 +19,7 @@ export default function ReportDialog({
   handle,
   token,
   commentId,
+  postCode,
   layer,
 }: {
   open: boolean;
@@ -28,10 +29,12 @@ export default function ReportDialog({
   token?: string;
   /** Report this comment rather than the page. */
   commentId?: number;
+  postCode?: string;
   /** Stacking, to open over the post viewer. */
   layer?: string;
 }) {
   const aboutComment = commentId !== undefined;
+  const subject = aboutComment ? "comment" : postCode ? "post" : "page";
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,6 +61,7 @@ export default function ReportDialog({
       } else {
         await reportPage(token, {
           handle,
+          post_code: postCode,
           reason,
           details: details.trim() || undefined,
         });
@@ -80,7 +84,7 @@ export default function ReportDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title={sent ? "Thanks for telling us" : aboutComment ? "Report this comment" : `Report @${handle}`}
+      title={sent ? "Thanks for telling us" : subject === "page" ? `Report @${handle}` : `Report this ${subject}`}
       layer={layer}
       footer={
         sent ? (
@@ -93,7 +97,7 @@ export default function ReportDialog({
       {sent ? (
         <>
           <p className="text-[14px] text-ink-2 dark:text-zinc-300">
-            {aboutComment ? "A person at thin.ly will look at the comment." : `A person at thin.ly will look at @${handle}.`}{" "}
+            A person at thin.ly will review your report.{" "}
             {reason === "child_safety" ||
             reason === "self_harm" ||
             reason === "violence"
@@ -113,7 +117,7 @@ export default function ReportDialog({
         <form onSubmit={submit} className="space-y-3">
           <fieldset>
             <legend className="text-[13.5px] text-ink-3 dark:text-zinc-400">
-              {aboutComment ? "What's wrong with this comment?" : "What's wrong with this page?"}
+              What's wrong with this {subject}?
             </legend>
             <div className="mt-2 max-h-[46vh] space-y-1 overflow-y-auto pr-1">
               {REPORT_REASONS.map((option) => (

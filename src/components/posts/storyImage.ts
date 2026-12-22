@@ -102,6 +102,13 @@ export async function makeStoryImage(input: StoryInput): Promise<{ blob: Blob; w
   } else {
     ctx.fillStyle = "rgba(255,255,255,0.08)";
     ctx.fillRect(frame.x, frame.y, frame.w, frame.h);
+    if (input.caption) {
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 64px 'Bricolage Grotesque', sans-serif";
+      const lines = wrap(ctx, input.caption, frame.w - 120, 11);
+      const start = frame.y + (frame.h - lines.length * 84) / 2 + 64;
+      lines.forEach((line, i) => ctx.fillText(line, frame.x + 60, start + i * 84, frame.w - 120));
+    }
   }
   ctx.restore();
 
@@ -113,7 +120,7 @@ export async function makeStoryImage(input: StoryInput): Promise<{ blob: Blob; w
   ctx.fillStyle = "rgba(255,255,255,0.72)";
   ctx.fillText(`@${input.handle}`, 92, 200);
 
-  if (input.caption) {
+  if (img && input.caption) {
     ctx.font = "500 40px Inter, system-ui, sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.92)";
     wrap(ctx, input.caption.replace(/\s+/g, " "), 900, 3).forEach((line, i) => ctx.fillText(line, 90, 1450 + i * 56));

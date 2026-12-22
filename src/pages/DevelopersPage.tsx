@@ -245,8 +245,8 @@ export default function DevelopersPage() {
               </div>
               <p className="text-[12.5px] leading-relaxed text-ink-3 dark:text-zinc-400">
                 The agent can create links and campaigns, make and schedule posts on your page, and record figures you
-                give it. Posts are photo posts: each needs at least one photo and a caption. The agent gives thin.ly
-                links to the photos, and thin.ly fetches and checks each one. If the photos take a moment to prepare,
+                give it. The agent can send a caption alone or include photo links.
+                thin.ly fetches and checks each photo. If the photos take a moment to prepare,
                 the post waits in your drafts and schedules itself once they're ready. The agent cannot publish ads,
                 spend money or reach your ad accounts — thin.ly has no access to them. A read-only key limits it to the
                 tools that only read.
@@ -264,8 +264,8 @@ export default function DevelopersPage() {
               <Code label="Read what the money bought">{examples.campaignReport(api)}</Code>
               <Code label="Schedule a post">{examples.schedulePost(api)}</Code>
               <p className="text-[12.5px] leading-relaxed text-ink-3 dark:text-zinc-400">
-                Posts are photo posts: each needs at least one ready photo and a caption of up to 2,200 characters,
-                and <code className="font-mono">scheduled_at</code> is a time to come, with its time zone. Photos from
+                Send a caption of up to 2,200 characters, up to 10 ready photos, or both.
+                Set <code className="font-mono">scheduled_at</code> to a future time with its time zone. Photos from
                 links can be JPEG, PNG, WebP or HEIC, up to 25 MB. Send an{" "}
                 <code className="font-mono">Idempotency-Key</code> header when you create a photo or a post: a retry
                 with the same key gets the first answer back instead of making a second one. Each key can create up to

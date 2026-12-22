@@ -117,7 +117,7 @@ export const REPORT_REASONS = [
 
 export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
 
-export async function reportPage(token: string | undefined, input: { handle: string; reason: ReportReason; details?: string }): Promise<void> {
+export async function reportPage(token: string | undefined, input: { handle: string; post_code?: string; reason: ReportReason; details?: string }): Promise<void> {
   await call("/api/v1/reports", { method: "POST", token, body: JSON.stringify(input) });
 }
 
