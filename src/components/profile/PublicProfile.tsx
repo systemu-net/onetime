@@ -26,6 +26,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { formatCount, initials, visibleLinks, yearFrom } from "./format";
 import { accentStyle, onCloseSupportSheet, onRevealSection, type PageSection, TWO_COLUMNS } from "./layout";
 import LinksSection from "./LinksSection";
+import OutboundLink from "./OutboundLink";
 import type { PageTab } from "./pageSections";
 import ProfileCover from "./ProfileCover";
 import { SOCIAL_PLATFORM_MAP, SOCIAL_PLATFORMS, socialHref } from "./socialPlatforms";
@@ -339,9 +340,9 @@ export default function PublicProfile({
                 ((website || profile.location || joined) && (
                   <div className="tlp-meta">
                     {website && (
-                      <a className="tlp-meta-item" href={`https://${website}`} target="_blank" rel="noopener noreferrer">
+                      <OutboundLink className="tlp-meta-item" href={`https://${website}`}>
                         <Globe size={14} /> {website}
-                      </a>
+                      </OutboundLink>
                     )}
                     {profile.location && (
                       <span className="tlp-meta-item">
@@ -363,16 +364,9 @@ export default function PublicProfile({
                       const platform = SOCIAL_PLATFORM_MAP[key];
                       const Icon = platform?.Icon ?? FaGlobe;
                       return (
-                        <a
-                          key={key}
-                          className="tlp-social-chip"
-                          href={socialHref(key, value)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title={platform?.label ?? key}
-                        >
+                        <OutboundLink key={key} className="tlp-social-chip" href={socialHref(key, value)} title={platform?.label ?? key}>
                           <Icon size={17} />
-                        </a>
+                        </OutboundLink>
                       );
                     })}
                     {edit?.socials}

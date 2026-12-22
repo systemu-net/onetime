@@ -8,6 +8,7 @@
  * Preview (`?view=public`) shows it exactly as visitors see it.
  */
 import PublicProfile, { PrivateProfileCard } from '@/components/profile/PublicProfile';
+import InAppNotice from '@/components/profile/InAppNotice';
 import OwnerBar from '@/components/profile/owner/OwnerBar';
 import OwnerPageProvider from '@/components/profile/owner/OwnerPageProvider';
 import OwnerHighlights from '@/components/profile/owner/OwnerHighlights';
@@ -381,6 +382,8 @@ export default function PublicProfilePage() {
 
   const page = (
     <div className="tlp tlp-page">
+      {/* Opened inside a messenger's or social app's own browser: the way out. */}
+      <InAppNotice />
       {ownerPayload ? (
         <>
           <OwnerBar onOpenSettings={() => setSettingsOpen(true)} />

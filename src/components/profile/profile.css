@@ -861,6 +861,26 @@ textarea.tlp-edit-input { resize: vertical; min-height: 4.4em; }
 
 /* ── Public page chrome (top bar / body / footer) ───────────────────────── */
 .tlp-page { background: var(--canvas-1); min-height: 100vh; }
+/* "You're in Instagram's browser" (InAppNotice), above the top bar. Only phones see it. */
+.tlp-inapp {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px clamp(12px, 4vw, 32px);
+  background: var(--ink-1); color: rgba(255, 255, 255, 0.82);
+  font-size: 13.5px; line-height: 1.4;
+}
+.tlp-inapp-text { flex: 1; min-width: 0; margin: 0; }
+.tlp-inapp-text b { color: #fff; font-weight: 600; }
+.tlp-inapp-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 12px; border: 0; border-radius: 999px;
+  background: #fff; color: var(--ink-1);
+  font: inherit; font-weight: 600; white-space: nowrap; text-decoration: none; cursor: pointer;
+}
+.tlp-inapp-close {
+  flex: none; display: inline-flex; padding: 6px; margin-right: -6px;
+  border: 0; background: none; color: rgba(255, 255, 255, 0.7); cursor: pointer;
+}
+.tlp-inapp-btn:focus-visible, .tlp-inapp-close:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 2px; }
 .tlp-topbar {
   position: sticky; top: 0; z-index: 10;
   display: flex; align-items: center; justify-content: space-between;
