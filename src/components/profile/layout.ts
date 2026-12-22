@@ -26,7 +26,7 @@ export function accentStyle(accent: string | null | undefined): CSSProperties {
   ) as CSSProperties;
 }
 
-export type PageSection = "support" | "members" | "links";
+export type PageSection = "support" | "members" | "links" | "shop" | "exclusives";
 
 const REVEAL = "tlp:reveal";
 const CLOSE_SHEET = "tlp:close-sheet";

@@ -35,7 +35,7 @@ export async function call<T>(path: string, init: RequestInit & { token?: string
       ...rest,
       headers: {
         Accept: "application/json",
-        "Content-Type": "application/json",
+        ...(rest.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         ...(token ? { Authorization: token } : {}),
         ...headers,
       },
@@ -58,8 +58,8 @@ const profilePath = (handle: string) => `/api/v1/profiles/${encodeURIComponent(h
 // The visitor's token, when they're signed in, opens members-only posts they
 // can see (phase 3); without it those come back locked.
 
-export const fetchGridPage = (handle: string, cursor: string, token?: string) =>
-  call<GridPage>(`${profilePath(handle)}/posts?cursor=${encodeURIComponent(cursor)}`, { token });
+export const fetchGridPage = (handle: string, cursor: string, token?: string, exclusives = false) =>
+  call<GridPage>(`${profilePath(handle)}/posts?cursor=${encodeURIComponent(cursor)}${exclusives ? "&audience=members" : ""}`, { token });
 
 /** `withSupport`: the creator's Support too, for a post opened away from their page. */
 export const fetchPost = (handle: string, code: string, token?: string, { withSupport = false } = {}) =>

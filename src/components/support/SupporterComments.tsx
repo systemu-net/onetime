@@ -116,7 +116,7 @@ export default function SupporterComments({
       {/* ── 13 supporters   ≡ Sort by ── */}
       <div className={cx("flex flex-wrap items-center gap-y-2", compact ? "justify-between gap-x-4" : "gap-x-8")}>
         <h2 id="supporters-heading" className="font-display text-[20px] font-bold tracking-[-0.01em]">
-          {total.toLocaleString()} {total === 1 ? "supporter" : "supporters"}
+          {total.toLocaleString()} {total === 1 ? "contribution" : "contributions"}
         </h2>
         <Menu>
           <MenuButton className="-ml-2 inline-flex items-center gap-2 rounded-full px-2 py-1 text-[14px] font-medium text-ink transition hover:bg-black/5 focus:outline-none data-[focus]:outline data-[focus]:outline-2 data-[focus]:outline-violetBrand">

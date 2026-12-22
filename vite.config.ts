@@ -63,7 +63,7 @@ const DEV_BACKEND_ORIGIN = new URL(DEV_BACKEND).origin;
 const devProxy = Object.fromEntries(
   // /media-dev: creator-page photos from the backend's local folder (no CDN in dev).
   // /uploads: avatars, QR codes and page images, kept on the backend's machine in dev.
-  ["/api", "/users", "/media-dev", "/uploads", ...AI_SERVER_PREFIXES].map((prefix) => [
+  ["/api", "/users", "/media-dev", "/uploads", "/shop/download", ...AI_SERVER_PREFIXES].map((prefix) => [
     prefix,
     {
       target: DEV_BACKEND,

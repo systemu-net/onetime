@@ -23,6 +23,9 @@ import PageSettingsDrawer from '@/components/profile/owner/PageSettingsDrawer';
 import SupportPlaceholder from '@/components/support/SupportPlaceholder';
 import MembershipPlaceholder from '@/components/memberships/MembershipPlaceholder';
 import SupportCard from '@/components/support/SupportCard';
+import ShopEditor from '@/components/shop/ShopEditor';
+import Storefront from '@/components/shop/Storefront';
+import Exclusives from '@/components/shop/Exclusives';
 import SupporterComments from '@/components/support/SupporterComments';
 import FanSignInSheet from '@/components/fans/FanSignInSheet';
 import ProfileMoreMenu from '@/components/fans/ProfileMoreMenu';
@@ -74,6 +77,10 @@ export default function PublicProfilePage() {
   const [cookies] = useCookies(['token']);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [signingIn, setSigningIn] = useState(false);
+  // The first profile response can precede Stripe settlement. Refresh the goal,
+  // supporter wall and members-only posts without unmounting the receipt.
+  const [paymentRevision, setPaymentRevision] = useState(0);
+  const onConfirmed = useCallback(() => setPaymentRevision((revision) => revision + 1), []);
   // "Join thin.ly …": what signing in is for, and what to do once it's done.
   const [signInWhy, setSignInWhy] = useState<string | undefined>(undefined);
   const afterSignIn = useRef<{ run: (jwt: string) => void; cancel: () => void } | null>(null);
@@ -84,7 +91,7 @@ export default function PublicProfilePage() {
   // so support given later in the visit is credited to the right link.
   useEffect(() => {
     captureArrival();
-  }, []);
+  }, [location.search]);
 
   // This route matches any single root segment; only "@handle" is a profile.
   // Anything else preserves the app's catch-all (marketing home) behaviour.
@@ -116,12 +123,16 @@ export default function PublicProfilePage() {
       .then((data) => active && setState({ status: 'ready', data }))
       .catch((err: unknown) => {
         if (!active) return;
-        setState({ status: err instanceof Error && err.message === 'not_found' ? 'not_found' : 'error' });
+        setState((current) => {
+          const notFound = err instanceof Error && err.message === 'not_found';
+          if (!notFound && paymentRevision && current.status === 'ready' && current.data.handle === handle) return current;
+          return { status: notFound ? 'not_found' : 'error' };
+        });
       });
     return () => {
       active = false;
     };
-  }, [handle, isProfilePath, cookies.token]);
+  }, [handle, isProfilePath, cookies.token, paymentRevision]);
 
   const loggedIn = Boolean(cookies.token);
   // A fan account's home is its own corner, not the link tools.
@@ -238,9 +249,16 @@ export default function PublicProfilePage() {
       mode,
       postsEnabled: Boolean(data.posts_enabled && data.grid),
       postsCount: data.posts_count ?? 0,
+      exclusivesCount: data.exclusives_count,
+      shop: mode === 'owner' || Boolean(data.shop?.length || searchParams.has('shop') || searchParams.has('item')),
       linksCount: visibleLinks(data.links).length,
       support: { live: Boolean(data.support), emoji: data.support?.unit_emoji, wallCount: data.support?.recent.length ?? 0 },
-      members: { enabled: Boolean(data.members_enabled), tiersCount: data.tiers?.length ?? 0, isMember: Boolean(data.membership) },
+      members: {
+        enabled: Boolean(data.members_enabled),
+        tiersCount: data.tiers?.length ?? 0,
+        isMember: Boolean(data.membership),
+        returning: Boolean(searchParams.get('membership')),
+      },
     });
     const displayName = data.display_name?.trim() || `@${data.handle}`;
     const showPosts = sections.tabs.includes('posts') && data.grid;
@@ -249,6 +267,7 @@ export default function PublicProfilePage() {
 
     return (
       <PublicProfile
+        key={data.handle}
         profile={data}
         promptVerify={editing}
         edit={
@@ -269,8 +288,19 @@ export default function PublicProfilePage() {
         defaultTab={sections.defaultTab}
         supportLabel={sections.heroSupport}
         joinLabel={sections.heroJoin}
-        barLabel={sections.barLabel}
-        openOnLoad={searchParams.get('membership') ? 'members' : searchParams.get('support') ? 'support' : null}
+        showBar={sections.showBar}
+        openOnLoad={searchParams.has('shop') || searchParams.has('item') ? 'shop' : searchParams.get('membership') ? 'members' : searchParams.get('support') ? 'support' : null}
+        shop={editing ? <ShopEditor /> : <Storefront items={data.shop ?? []} owner={isOwner} token={cookies.token} gate={withAccount} />}
+        exclusives={
+          <Exclusives
+            key={`${data.handle}-${paymentRevision}-${loggedIn}`}
+            handle={data.handle}
+            token={cookies.token}
+            count={data.exclusives_count ?? 0}
+            editing={editing}
+            join={data.members_live && !data.membership ? (data.tiers?.length ? 'members' : 'support') : undefined}
+          />
+        }
         extraActions={isOwner ? undefined : <ProfileMoreMenu handle={data.handle} />}
         follow={
           !isOwner ? (
@@ -314,8 +344,9 @@ export default function PublicProfilePage() {
               displayName={displayName}
               support={data.support}
               placement="column"
+              onConfirmed={onConfirmed}
               ownerView={isOwner}
-              monthly={!isOwner && data.members_enabled && data.members_live && !data.membership ? supportMonthly : undefined}
+              monthly={data.members_enabled && data.members_live && !data.membership ? supportMonthly : undefined}
             />
           ) : sections.support === 'placeholder' ? (
             <SupportPlaceholder
@@ -334,6 +365,7 @@ export default function PublicProfilePage() {
               live={Boolean(data.members_live)}
               token={cookies.token}
               onJoin={joinTier}
+              onConfirmed={onConfirmed}
               ownerView={isOwner}
             />
           ) : sections.members === 'owner-empty' ? (
@@ -349,7 +381,7 @@ export default function PublicProfilePage() {
         wall={
           sections.wall && data.support ? (
             <SupporterComments
-              compact
+              key={data.support.supporters_count}
               hidePrompt={isOwner}
               handle={data.handle}
               support={data.support}
@@ -380,6 +412,7 @@ export default function PublicProfilePage() {
     );
   }
 
+  const signupPath = pageData ? `${REGISTER_ROUTE}?ref=${encodeURIComponent(pageData.handle.toLowerCase())}` : REGISTER_ROUTE;
   const page = (
     <div className="tlp tlp-page">
       {/* Opened inside a messenger's or social app's own browser: the way out. */}
@@ -416,8 +449,8 @@ export default function PublicProfilePage() {
                 <button type="button" className="tlp-link-muted" onClick={signIn}>
                   Sign in
                 </button>
-                <RouterLink to={REGISTER_ROUTE} className="tlp-btn tlp-btn--accent tlp-topbar-join">
-                  <span className="tlp-join-long">Create your thin.ly</span>
+                <RouterLink to={signupPath} className="tlp-btn tlp-btn--accent tlp-topbar-join">
+                  <span className="tlp-join-long">Create your page</span>
                   <span className="tlp-join-short">Sign up</span>
                 </RouterLink>
               </>
@@ -502,7 +535,7 @@ export default function PublicProfilePage() {
           {/* Made with thin.ly (CREATOR_PAGES.md, phase 2). Carries this
               creator's invite code: a visitor who signs up here and later pays
               earns them both $10 ("Give $10, get $10"). */}
-          <MadeWithThinly to={handle ? `${REGISTER_ROUTE}?ref=${encodeURIComponent(handle.toLowerCase())}` : REGISTER_ROUTE} />
+          <MadeWithThinly to={signupPath} />
         </div>
       </footer>
     </div>

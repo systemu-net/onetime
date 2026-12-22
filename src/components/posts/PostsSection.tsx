@@ -172,9 +172,11 @@ export default function PostsSection({
   first,
   token,
   owner,
+  exclusives = false,
 }: {
   handle: string;
   first: GridPage;
+  exclusives?: boolean;
   /** The visitor's session: members see their members-only posts open. */
   token?: string;
   owner?: PostsOwnerTools;
@@ -197,7 +199,7 @@ export default function PostsSection({
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         setLoading(true);
-        fetchGridPage(handle, cursor, token)
+        fetchGridPage(handle, cursor, token, exclusives)
           .then((page) => {
             setTiles((list) => [...list, ...page.posts.filter((tile) => !list.some((t) => t.code === tile.code))]);
             setCursor(page.next_cursor);
@@ -209,7 +211,7 @@ export default function PostsSection({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [cursor, loading, failed, handle, token]);
+  }, [cursor, loading, failed, handle, token, exclusives]);
 
   return (
     <section aria-label="Posts">

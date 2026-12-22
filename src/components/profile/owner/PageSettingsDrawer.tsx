@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import HiddenWordsSettings from "@/components/social/HiddenWordsSettings";
 import HandleEditor from "./HandleEditor";
 import { useOwnerPage } from "./ownerContext";
+import { toast } from "@/components/social/toast";
 
 export default function PageSettingsDrawer({
   open,
@@ -21,7 +22,7 @@ export default function PageSettingsDrawer({
   /** Phase 4: what the hidden words held, waiting for review. */
   onReviewHeld: () => void;
 }) {
-  const { token, payload, save, patchPayload } = useOwnerPage();
+  const { token, payload, save, patchPayload, refreshPublic } = useOwnerPage();
 
   const isPublic = payload.is_public !== false;
   const setPublic = async (on: boolean) => {
@@ -30,6 +31,14 @@ export default function PageSettingsDrawer({
       await save("page's visibility", () => updateProfile(token, { privacy: { is_public: on } }), () => setPublic(on));
     } catch {
       patchPayload((page) => ({ ...page, is_public: !on }));
+      return;
+    }
+    // A private page cannot collect payments. Only the server can say if
+    // Stripe is ready again when a creator makes the page public.
+    if (!on) {
+      patchPayload((page) => ({ ...page, support: null, members_live: false, shop: [] }));
+    } else {
+      await refreshPublic(["support", "members_live", "shop"]).catch(() => toast("Page published. Reload to refresh support settings."));
     }
   };
 

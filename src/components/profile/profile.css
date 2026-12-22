@@ -66,67 +66,25 @@
   position: relative;
   max-width: 1240px;
   margin: 0 auto;
-  padding: clamp(8px, 2vw, 24px) 4px 8px;
+  padding: 0 0 8px;
 }
 
-.tlp-grain {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.04;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-.tlp-profile > * { position: relative; z-index: 1; }
-
-/* ── Hero ───────────────────────────────────────────────────────────────── */
-/* One card, LinkedIn-style: the cover across the top, the profile photo on
-   its lower edge, then who they are. */
+.tlp-content { min-width: 0; container: creator / inline-size; }
 .tlp-hero {
-  --avatar: clamp(96px, 19cqi, 152px);
+  --avatar: 118px;
   position: relative;
-  border-radius: 28px;
+  border-radius: var(--radius-bento);
   background: var(--canvas-2);
   border: 1px solid var(--line-1);
   box-shadow: var(--shadow-bento-sm);
-  overflow: hidden;
-  /* clip, not just hide: the glow below makes the hero wider than its box on
-     phones, and a "hidden" box can still be scrolled by code — opening the "…"
-     menu slid the whole hero 55px sideways. A clipped box never scrolls. */
   overflow: clip;
 }
-/* soft personal-accent glow behind the hero, under the cover. It fades out
-   inside its own box (closest-side), so no edge ever shows in the card. */
-.tlp-hero::before {
-  content: "";
-  position: absolute;
-  top: 22%;
-  right: -12%;
-  width: 64%;
-  height: 110%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 42%, transparent), transparent);
-  opacity: 0.42;
-  pointer-events: none;
-  z-index: 0;
-}
-/* Cursor-follow spotlight (desktop hover) */
-.tlp-hero-spot {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.35s var(--ease-out);
-  background: radial-gradient(240px circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--accent-d) 16%, transparent), transparent 72%);
-}
-.tlp-hero:hover .tlp-hero-spot { opacity: 1; }
 
 /* The cover: a photo, or a calm wash of the page's own colour. */
 .tlp-banner {
   position: relative;
   z-index: 1;
-  height: clamp(128px, 22cqi, 264px);
+  height: clamp(128px, 24cqi, 248px);
   overflow: hidden;
   background: var(--accent-3);
 }
@@ -165,32 +123,38 @@
 }
 
 .tlp-hero-body {
-  /* flow-root: the photo's negative margin moves only the photo. Without it
-     the margin collapses through, the whole body slides up over the cover's
-     lower edge and swallows clicks meant for the cover's own buttons. */
-  display: flow-root;
   position: relative;
   z-index: 1;
-  padding: 0 clamp(18px, 4cqi, 44px) clamp(24px, 4cqi, 40px);
-}
-/* The profile photo, half on the cover. */
-.tlp-hero-avatar {
-  margin-top: calc(var(--avatar) * -0.5);
-  margin-bottom: clamp(12px, 2.2cqi, 20px);
-}
-
-.tlp-hero-grid {
-  position: relative;
+  padding: 0 28px 24px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: clamp(18px, 4cqi, 44px);
-  align-items: start;
+  grid-template-columns: var(--avatar) minmax(0, 1fr);
+  column-gap: 14px;
 }
-.tlp-hero-text { min-width: 0; }
+.tlp-hero-avatar { align-self: start; margin-top: calc(var(--avatar) * -0.5); }
+.tlp-actions {
+  display: flex;
+  justify-content: end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+}
+.tlp-actions .tlp-btn { height: 40px; justify-content: center; padding: 0 15px; }
+.tlp-actions .tlp-btn[aria-label="More"] { width: 40px; padding: 0; }
+.tlp-hero-grid {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  margin-top: 8px;
+}
+.tlp-hero-text { min-width: 0; overflow-wrap: anywhere; }
+.tlp-hero-text .tlp-editable { max-width: 100%; overflow-wrap: anywhere; }
 
 .tlp-name-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 /* X-style blue verified badge (a paid-plan perk) */
-.tlp-verified { width: clamp(24px, 3.4cqi, 32px); height: clamp(24px, 3.4cqi, 32px); flex: none; color: #1d9bf0; }
+.tlp-verified { width: 24px; height: 24px; flex: none; color: #168ade; }
 /* "Get verified" pill shown next to the name in the owner editor preview */
 .tlp-getverified {
   display: inline-flex; align-items: center; gap: 5px; flex: none;
@@ -206,39 +170,37 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: 800;
-  /* font-size set inline (length-aware) in PublicProfile.tsx */
-  font-size: clamp(34px, 9.5cqi, 60px);
-  line-height: 0.98;
-  letter-spacing: -0.035em;
+  font-size: 38px;
+  line-height: 1.08;
+  letter-spacing: 0;
   color: var(--ink-1);
-  overflow-wrap: break-word;
+  min-width: 0;
+  max-width: 100%;
 }
 .tlp-handle {
   display: inline-block;
-  margin-top: 14px;
+  max-width: 100%;
+  margin-top: 4px;
   font-family: var(--font-mono);
-  font-size: clamp(12px, 1.6cqi, 14px);
+  font-size: 13px;
   color: var(--ink-3);
   text-decoration: none;
 }
-.tlp-handle b { color: var(--accent-d); font-weight: 600; }
+.tlp-handle b { color: color-mix(in srgb, var(--accent-d) 60%, var(--ink-1)); font-weight: 600; }
 .tlp-handle:hover b { text-decoration: underline; }
-
 .tlp-lead {
-  margin: clamp(14px, 2.4cqi, 22px) 0 0;
-  max-width: 30ch;
+  margin: 12px 0 0;
+  max-width: 55ch;
   font-family: var(--font-serif);
-  font-optical-sizing: auto;
-  font-size: clamp(17px, 2.6cqi, 23px);
+  font-size: 19px;
   line-height: 1.4;
   color: var(--ink-2);
+  white-space: pre-line;
 }
-
-.tlp-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 18px; }
-.tlp-meta-item { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-3); text-decoration: none; }
+.tlp-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; }
+.tlp-meta-item { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-3); min-width: 0; max-width: 100%; }
+.tlp-meta-item svg { flex: none; }
 .tlp-meta-item:hover { color: var(--ink-1); }
-
-.tlp-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: clamp(18px, 3cqi, 26px); }
 .tlp-btn {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 11px 20px; border-radius: var(--radius-pill);
@@ -253,10 +215,26 @@
 .tlp-btn--ghost { background: transparent; color: var(--ink-1); border-color: var(--line-1); }
 .tlp-btn--ghost:hover { border-color: var(--ink-1); }
 
-.tlp-stats { display: flex; gap: clamp(24px, 5cqi, 48px); margin-top: clamp(22px, 3.5cqi, 32px); }
-.tlp-stat { display: flex; flex-direction: column; }
-.tlp-stat b { font-family: var(--font-display); font-weight: 800; font-size: clamp(24px, 3.4cqi, 34px); letter-spacing: -0.02em; line-height: 1; }
-.tlp-stat i { margin-top: 6px; font-family: var(--font-mono); font-style: normal; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-4); }
+.tlp-stats { display: flex; flex-wrap: wrap; gap: 5px 18px; margin-top: 14px; color: var(--ink-3); font-size: 13px; }
+.tlp-stat { display: inline-flex; align-items: baseline; gap: 4px; }
+.tlp-stat b { font-weight: 700; color: var(--ink-1); }
+.tlp-stat i { font-style: normal; text-transform: lowercase; }
+.tlp-stat--button:hover { text-decoration: underline; }
+.tlp-funding {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line-1);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.tlp-funding-head { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 700; }
+.tlp-funding-head svg { flex: none; }
+.tlp-funding-head svg:first-child { color: #c24753; }
+.tlp-funding-head svg:last-child { margin-left: auto; }
 
 /* Avatar: a ring in the page's colours, set into the card on the cover's edge */
 .tlp-avatar-ring {
@@ -275,7 +253,7 @@
 .tlp-avatar-mono {
   width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   background: var(--accent-3); color: var(--accent-d);
-  font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 6cqi, 48px); letter-spacing: -0.03em;
+  font-family: var(--font-display); font-weight: 800; font-size: 32px; letter-spacing: 0;
 }
 
 /* Hero aside: the "scan to connect" card */
@@ -288,182 +266,9 @@
 .tlp-qr img { width: 92px; height: 92px; display: block; }
 .tlp-qr .tlp-eyebrow { font-size: 9px; letter-spacing: 0.16em; color: var(--ink-4); }
 
-/* ── A calm divider ─────────────────────────────────────────────────────── */
-/* A thin line of light with a small star at its heart, all in the page's
-   accent, over a soft glow that breathes. Every 12 s two lights drift in
-   along the line. When they meet, the star opens and turns a quarter, two
-   rings spread out like a drop on still water, and a few sparks rise and fade.
-   Then everything is still again for most of the cycle.
-   The glows are weak mixes of --accent-d, because creators pick anything from
-   a pastel to a pure #0f13ff and both should stay soft here.
-   Decoration only. Only transform and opacity move, and nothing moves for
-   anyone who asks for less motion. */
-/* Highlights take the divider's place when a page has them: same room above
-   the tabs, the row's own bottom padding standing in for the gap below. */
-.tlp-highlights-band {
-  margin-top: clamp(18px, 2.8cqi, 28px);
-}
+.tlp-main { margin-top: 16px; }
+.tlp-highlights-band { margin-bottom: 10px; }
 .tlp-highlights-band .tlp-highlights { margin-bottom: 0; }
-
-.tlp-calm {
-  --calm-cycle: 12s;
-  --calm-delay: 0.8s; /* let the page settle before the first light */
-  --calm-ease: cubic-bezier(0.45, 0, 0.25, 1);
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  height: 22px;
-  margin: clamp(20px, 3cqi, 30px) auto;
-  pointer-events: none;
-}
-/* The glow behind it all, breathing slowly on its own. */
-.tlp-calm::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(440px, 86%);
-  height: 64px;
-  translate: -50% -50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-d) 16%, transparent), transparent);
-  opacity: 0.55;
-  animation: tlp-calm-breathe 8s ease-in-out infinite alternate;
-}
-.tlp-calm-line {
-  position: relative;
-  flex: 0 1 clamp(72px, 24cqi, 240px);
-  height: 12px; /* room for the light's glow; the line itself is 1px */
-  overflow: hidden;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent-d) 42%, transparent)) center / 100% 1px no-repeat;
-}
-.tlp-calm-line--end { background-image: linear-gradient(270deg, transparent, color-mix(in srgb, var(--accent-d) 42%, transparent)); }
-/* The light: a bright core in a soft glow, travelling from the far end of
-   its line to the star. Moving the whole layer keeps it to a transform. */
-.tlp-calm-line::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(26px 1px at calc(100% - 6px) 50%, var(--accent-d), transparent),
-    radial-gradient(60px 4px at calc(100% - 10px) 50%, color-mix(in srgb, var(--accent-d) 38%, transparent), transparent);
-  opacity: 0;
-  transform: translateX(-100%);
-  animation: tlp-calm-glint var(--calm-cycle) var(--calm-ease) var(--calm-delay) infinite both;
-}
-.tlp-calm-line--end::after {
-  background:
-    radial-gradient(26px 1px at 6px 50%, var(--accent-d), transparent),
-    radial-gradient(60px 4px at 10px 50%, color-mix(in srgb, var(--accent-d) 38%, transparent), transparent);
-  transform: translateX(100%);
-  animation-name: tlp-calm-glint-back;
-}
-.tlp-calm-heart {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-}
-.tlp-calm-halo,
-.tlp-calm-ripple,
-.tlp-calm-mote {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  border-radius: 50%;
-}
-.tlp-calm-halo {
-  width: 60px;
-  height: 60px;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-d) 34%, transparent), transparent);
-  opacity: 0.4;
-  transform: scale(0.7);
-  animation: tlp-calm-halo var(--calm-cycle) var(--calm-ease) var(--calm-delay) infinite both;
-}
-.tlp-calm-star {
-  position: relative;
-  color: var(--accent-d);
-  opacity: 0.8;
-  animation: tlp-calm-star var(--calm-cycle) var(--calm-ease) var(--calm-delay) infinite both;
-}
-/* Flat rings, as if seen across water. They thin out and fade as they go. */
-.tlp-calm-ripple {
-  width: 300px;
-  height: 46px;
-  border: 2px solid color-mix(in srgb, var(--accent-d) 36%, transparent);
-  box-shadow:
-    0 0 12px color-mix(in srgb, var(--accent-d) 16%, transparent),
-    inset 0 0 12px color-mix(in srgb, var(--accent-d) 12%, transparent);
-  opacity: 0;
-  transform: scale(0.06);
-  animation: tlp-calm-ripple var(--calm-cycle) cubic-bezier(0.15, 0.55, 0.3, 1) var(--calm-delay) infinite both;
-}
-.tlp-calm-ripple--late { animation-delay: calc(var(--calm-delay) + 0.9s); }
-.tlp-calm-mote {
-  --mote-x: -14px;
-  --mote-y: -24px;
-  width: 3px;
-  height: 3px;
-  background: var(--accent-d);
-  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--accent-d) 30%, transparent);
-  opacity: 0;
-  animation: tlp-calm-mote var(--calm-cycle) cubic-bezier(0.3, 0.1, 0.3, 1) var(--calm-delay) infinite both;
-}
-.tlp-calm-mote--2 { --mote-x: 9px; --mote-y: -31px; width: 2px; height: 2px; animation-delay: calc(var(--calm-delay) + 0.35s); }
-.tlp-calm-mote--3 { --mote-x: 21px; --mote-y: -18px; animation-delay: calc(var(--calm-delay) + 0.7s); }
-
-@keyframes tlp-calm-breathe {
-  from { opacity: 0.4; transform: scale(0.92); }
-  to { opacity: 0.85; transform: scale(1.06); }
-}
-@keyframes tlp-calm-glint {
-  0% { opacity: 0; transform: translateX(-100%); }
-  6% { opacity: 1; }
-  25% { opacity: 1; transform: translateX(0); }
-  31%, 100% { opacity: 0; transform: translateX(0); }
-}
-@keyframes tlp-calm-glint-back {
-  0% { opacity: 0; transform: translateX(100%); }
-  6% { opacity: 1; }
-  25% { opacity: 1; transform: translateX(0); }
-  31%, 100% { opacity: 0; transform: translateX(0); }
-}
-@keyframes tlp-calm-halo {
-  0%, 22% { opacity: 0.4; transform: scale(0.7); }
-  32% { opacity: 1; transform: scale(1.4); }
-  60%, 100% { opacity: 0.4; transform: scale(0.7); }
-}
-/* A four-point star looks the same after a quarter turn, so the loop is
-   seamless. It takes one slow breath while everything is still. */
-@keyframes tlp-calm-star {
-  0%, 24% { opacity: 0.8; transform: rotate(0deg) scale(1); }
-  32% { opacity: 1; transform: rotate(45deg) scale(1.45); }
-  46% { opacity: 0.9; transform: rotate(90deg) scale(1); }
-  72% { opacity: 0.95; transform: rotate(90deg) scale(1.08); }
-  100% { opacity: 0.8; transform: rotate(90deg) scale(1); }
-}
-@keyframes tlp-calm-ripple {
-  0%, 27% { opacity: 0; transform: scale(0.06); }
-  31% { opacity: 0.9; }
-  66%, 100% { opacity: 0; transform: scale(1); }
-}
-@keyframes tlp-calm-mote {
-  0%, 30% { opacity: 0; transform: translate(0, 0) scale(0.5); }
-  36% { opacity: 0.9; }
-  60%, 100% { opacity: 0; transform: translate(var(--mote-x), var(--mote-y)) scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tlp-calm::before,
-  .tlp-calm-halo,
-  .tlp-calm-star { animation: none; }
-  .tlp-calm-line::after,
-  .tlp-calm-ripple,
-  .tlp-calm-mote { display: none; }
-}
 
 /* ── Links ──────────────────────────────────────────────────────────────── */
 .tlp-links-section { margin-top: clamp(20px, 3cqi, 30px); scroll-margin-top: 80px; }
@@ -528,8 +333,9 @@
 .tlp-empty-editorial p { margin: 0; max-width: 28ch; font-family: var(--font-serif); font-size: 16px; line-height: 1.5; }
 
 /* ── Socials (in-hero, before the action buttons) ───────────────────────── */
-.tlp-socials { display: flex; align-items: center; gap: 12px; margin-top: clamp(18px, 2.6cqi, 24px); flex-wrap: wrap; }
-.tlp-socials-row { display: flex; gap: 8px; }
+.tlp-socials { margin-top: 14px; }
+.tlp-socials-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.tlp-socials-row > * { flex-shrink: 0; }
 .tlp-social-chip {
   width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--line-1); background: var(--canvas-2); color: var(--ink-2);
@@ -543,8 +349,8 @@
 .tlp-main { min-width: 0; container: tlpmain / inline-size; }
 .tlp-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 28px;
+  grid-template-columns: minmax(0, 1fr) clamp(348px, 32%, 392px);
+  gap: 24px;
   align-items: start;
 }
 .tlp-side {
@@ -555,7 +361,8 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  margin-top: clamp(14px, 2cqi, 22px);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The phone's bottom bar: "☕ Support · Join" (drawn into <body>). */
@@ -564,24 +371,31 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 60;
+  /* Product drawers use layer 60 and may mount before this portal. */
+  z-index: 55;
   display: flex;
   justify-content: center;
-  padding: 18px 16px calc(12px + env(safe-area-inset-bottom));
+  gap: 10px;
+  padding: 18px 14px calc(12px + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--canvas-1) 55%, color-mix(in srgb, var(--canvas-1) 0%, transparent));
   pointer-events: none;
 }
+.tlp-supportbar .tlp-btn { flex: none; background: white; pointer-events: auto; padding-inline: 16px; }
 .tlp-supportbar-btn {
   pointer-events: auto;
-  width: min(440px, 100%);
+  flex: 1;
+  min-width: 0;
+  max-width: 440px;
+  overflow-wrap: anywhere;
   min-height: 48px;
-  padding: 12px 22px;
+  padding: 10px 12px;
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--ink-1);
   color: #fff;
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 14px;
+  line-height: 1.3;
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 10px 28px -10px rgba(15, 15, 23, 0.55), 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
@@ -616,9 +430,10 @@
   transition: transform 0.25s var(--ease-out);
 }
 .tlp-ssheet[data-closed] { transform: translateY(100%); }
+.tlp-ssheet > :is(#support, #members) { flex-shrink: 0; min-width: 0; overflow-wrap: anywhere; }
 .tlp-ssheet-head { position: sticky; top: -10px; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 6px 0 4px; background: var(--canvas-1); }
 .tlp-ssheet-grab { position: absolute; top: 2px; width: 42px; height: 5px; border-radius: 3px; background: var(--line-1); }
-.tlp-ssheet-title { margin: 10px 0 0; font-family: var(--font-display); font-size: 16px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink-1); }
+.tlp-ssheet-title { margin: 10px 40px 0; min-width: 0; overflow-wrap: anywhere; text-align: center; font-family: var(--font-display); font-size: 16px; font-weight: 800; line-height: 1.25; color: var(--ink-1); }
 .tlp-ssheet-close {
   position: absolute; right: 2px; top: 6px;
   width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer;
@@ -803,21 +618,32 @@ textarea.tlp-edit-input { resize: vertical; min-height: 4.4em; }
 @container tlpmain (min-width: 620px) {
   .tlp-spark { display: flex; }
 }
-@container tlpp (max-width: 620px) {
-  .tlp-hero-grid { grid-template-columns: 1fr; justify-items: start; }
-  .tlp-lead { max-width: 100%; }
-  /* Re-center the glow as a gentle wash under the cover so it doesn't read as a left/right split. */
-  .tlp-hero::before {
-    top: 12%;
-    right: auto;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 132%;
-    height: 78%;
-    opacity: 0.3;
-  }
-  /* QR is a desktop "scan to connect" affordance — Share covers mobile. */
-  .tlp-qr { display: none; }
+@container creator (max-width: 660px) {
+  .tlp-hero { --avatar: 96px; }
+  .tlp-hero-body { padding: 0 18px 18px; gap: 0 8px; }
+  .tlp-hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .tlp-name { font-size: 30px; }
+  .tlp-lead { font-size: 17px; }
+  .tlp-hero-aside { display: none; }
+  .tlp-actions { padding: 10px 0; gap: 6px; }
+  .tlp-actions .tlp-btn { padding: 0 12px; gap: 5px; font-size: 13px; }
+  .tlp-actions .tlp-share { width: 40px; padding: 0; }
+  .tlp-actions .tlp-share span { display: none; }
+  .tlp-stats { column-gap: 12px; }
+  .tlp-hero .tlp-handle { font-size: 12px; }
+}
+@container creator (max-width: 375px) {
+  .tlp-hero { --avatar: 80px; }
+  .tlp-hero-body { padding-inline: 13px; }
+  .tlp-name { font-size: 27px; }
+  .tlp-actions .tlp-btn { padding-inline: 9px; }
+  .tlp-actions .tlp-btn[aria-label="More"], .tlp-actions .tlp-share { width: 36px; padding-inline: 0; }
+  .tlp-actions .tlp-follow svg { display: none; }
+  .tlp-stats { font-size: 12px; }
+  .tlp-meta { gap: 4px 10px; margin-top: 9px; }
+  .tlp-meta .tlp-joined { display: none; }
+  .tlp-socials, .tlp-stats, .tlp-lead { margin-top: 10px; }
+  .tlp-funding { margin-top: 12px; gap: 7px; padding-top: 10px; }
 }
 
 /* ── Entrance motion ────────────────────────────────────────────────────── */
@@ -902,7 +728,14 @@ textarea.tlp-edit-input { resize: vertical; min-height: 4.4em; }
   .tlp-join-long { display: none; }
   .tlp-join-short { display: inline; }
 }
-.tlp-body { max-width: 1288px; margin: 0 auto; padding: clamp(20px, 4vw, 48px) clamp(12px, 3vw, 24px) 48px; }
+.tlp-body { max-width: 1288px; margin: 0 auto; padding: clamp(12px, 2vw, 26px) clamp(12px, 3vw, 24px) 48px; }
+@media (max-width: 540px) {
+  .tlp-topbar { padding: 11px 12px; }
+  .tlp-topbar-actions { gap: 9px; }
+  .tlp-topbar-join { padding: 9px 13px; }
+  .tlp-join-long { display: none; }
+  .tlp-join-short { display: inline; }
+}
 .tlp-footer { border-top: 1px solid var(--line-1); background: var(--canvas-2); padding: 20px clamp(16px, 4vw, 32px); }
 .tlp-footer-min { max-width: 1288px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .tlp-footer-min .tlp-wordmark { font-size: 16px; }

@@ -90,8 +90,8 @@ export interface CheckoutRequest {
 }
 
 /** Returns Stripe Checkout's URL; the browser is sent there to pay. */
-export function startSupportCheckout(handle: string, request: CheckoutRequest): Promise<{ url: string }> {
-  return call("POST", `/api/v1/profiles/${encodeURIComponent(handle)}/support`, undefined, request);
+export function startSupportCheckout(handle: string, request: CheckoutRequest, token?: string): Promise<{ url: string }> {
+  return call("POST", `/api/v1/profiles/${encodeURIComponent(handle)}/support`, token, request);
 }
 
 export function confirmSupport(handle: string, sessionId: string): Promise<SupportConfirmation> {

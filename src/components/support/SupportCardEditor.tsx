@@ -115,10 +115,10 @@ function Row({
   );
 }
 
-function Switch({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (next: boolean) => void }) {
+function Switch({ label, hint, checked, disabled, onChange }: { label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (next: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-start gap-3">
-      <input type="checkbox" className="peer sr-only" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <input type="checkbox" className="peer sr-only" disabled={disabled} checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span
         aria-hidden="true"
         className="mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-black/15 p-0.5 transition peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-violetBrand"
@@ -176,6 +176,15 @@ export default function SupportCardEditor({
             placeholder="Support me"
             hint="The card's title. Empty: “Support” and your name."
             check={(value) => ({ save: { headline: value.trim() || null } })}
+            onSave={onSave}
+          />
+          <Row
+            label="What your support makes possible"
+            initial={page.support_message ?? ""}
+            multiline
+            maxLength={240}
+            placeholder="Your support pays for studio time and keeps my weekly sessions free."
+            check={(value) => ({ save: { support_message: value.trim() || null } })}
             onSave={onSave}
           />
           <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3">
@@ -265,6 +274,7 @@ export default function SupportCardEditor({
           />
           <Switch
             label="Show the Support card on my page"
+            disabled={!ready && !page.enabled}
             hint={ready ? undefined : "Set up payments first, in Earnings."}
             checked={page.enabled}
             onChange={(next) => void toggle({ enabled: next }, "Support card")}

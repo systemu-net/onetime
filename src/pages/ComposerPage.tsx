@@ -64,12 +64,12 @@ function Composer() {
   // Who can comment (phase 4): everyone, supporters and members, or nobody.
   const [commentsMode, setCommentsMode] = useState<CommentsMode>("everyone");
   // Who sees it (phase 3): everyone, all members, or one tier and above.
-  const [audience, setAudience] = useState<"public" | "members">("public");
+  const [searchParams] = useSearchParams();
+  const [audience, setAudience] = useState<"public" | "members">(!editingId && searchParams.get("audience") === "members" ? "members" : "public");
   const [minTierId, setMinTierId] = useState<number | null>(null);
   const [tiers, setTiers] = useState<StudioTier[] | null>(null);
   // From the calendar (Phase 6): a new post set for the day picked there
   // (?at=2026-11-30T09:00), ready to schedule.
-  const [searchParams] = useSearchParams();
   const [planned] = useState(() => (editingId ? null : futureInput(searchParams.get("at"), new Date())));
   const [scheduling, setScheduling] = useState(planned !== null);
   const [scheduleAt, setScheduleAt] = useState(() => localInputValue(planned ?? new Date(Date.now() + 2 * 3600_000)));
@@ -109,7 +109,7 @@ function Composer() {
   }, [editingId, token, load]);
 
   // The creator's tiers, for "Who sees it", when memberships are on for them.
-  const membersOn = Boolean(user?.members_enabled);
+  const membersOn = Boolean(user?.members_enabled || audience === "members");
   useEffect(() => {
     if (!membersOn) return;
     listTiers(token)
