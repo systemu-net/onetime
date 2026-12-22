@@ -90,6 +90,7 @@ import {
   RESOURCES_ROUTE,
   SALES_ROUTE,
   SETTINGS_ROUTE,
+  STATISTICS_ROUTE,
   STATS_ROUTE,
   TERMS_ROUTE,
   USER_POLICY_ROUTE,
@@ -147,8 +148,18 @@ export const App = () => {
                   </ProtectedRoute>
                 }
               />
+              {/* Home is the creator's own page (2026-12-21): signing in lands
+                  there. What Home used to show is Statistics, one click away. */}
               <Route
                 path={DASHBOARD_ROUTE}
+                element={
+                  <ProtectedRoute>
+                    <MyPageRedirect />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={STATISTICS_ROUTE}
                 element={
                   <ProtectedRoute>
                     <DashboardPage />

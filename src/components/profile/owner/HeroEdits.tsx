@@ -1,10 +1,11 @@
-// The owner's edits in the hero of their page: name, bio, website and
-// location, social links, the page's colour and the photo. Each one saves
-// on its own as you go (see useProfileSaver).
+// The owner's edits in the hero of their page: name, the page's address, bio,
+// website and location, social links, the page's colour and the photo. Each
+// one saves on its own as you go (see useProfileSaver), except the address,
+// which is saved with a button (HandleEditor).
 import { deleteAvatarApi, updateAvatarApi } from "@/apis/authentication";
 import { invalidateUserCache } from "@/utils/userCache";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { ArrowDown, ArrowUp, Camera, Globe, Loader2, MapPin, Palette, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Globe, Loader2, MapPin, Palette, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { FaGlobe } from "react-icons/fa6";
 import { ACCENTS, accentHex, NAMED_ACCENT_HEX } from "../accents";
@@ -12,6 +13,7 @@ import { ColorWheel } from "../ColorWheel";
 import EditPopover from "../edit/EditPopover";
 import InlineText from "../edit/InlineText";
 import { SOCIAL_PLATFORM_MAP, SOCIAL_PLATFORMS } from "../socialPlatforms";
+import HandleEditor from "./HandleEditor";
 import { useOwnerPage } from "./ownerContext";
 import { useProfileSaver } from "./useProfileSaver";
 
@@ -26,6 +28,32 @@ export function NameEdit() {
       maxLength={60}
       onSave={(next) => saveProfile("name", { display_name: next })}
     />
+  );
+}
+
+/** The page's address under the name, with a pencil like the rest. Changing it
+ * breaks links already shared, so it opens an editor that checks the new
+ * address and saves it with a button (HandleEditor, also in Page settings). */
+export function HandleEdit() {
+  const { payload } = useOwnerPage();
+  return (
+    <div className="tlp-handle">
+      <EditPopover
+        title="Page address"
+        label="Edit page address"
+        accent={payload.accent}
+        className="tlp-editable"
+        doneLabel="Close"
+        trigger={
+          <>
+            thin.ly/<b>@{payload.handle}</b>
+            <Pencil className="tlp-editable-pencil" aria-hidden="true" />
+          </>
+        }
+      >
+        {(close) => <HandleEditor onSaved={close} />}
+      </EditPopover>
+    </div>
   );
 }
 

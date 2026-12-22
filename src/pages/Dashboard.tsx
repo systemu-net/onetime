@@ -1,4 +1,6 @@
-// Home: the start of the day.
+// Statistics (/statistics): what Home was until 2026-12-21, when Home became
+// the creator's own page. One click from the page ("Statistics" in its top
+// bar and in the menu), for when you want to know more.
 //
 // It leads with the creator's page: the steps from an empty page to the first
 // supporter, as a timeline (2026-11-28: thin.ly specializes in personal pages
@@ -7,7 +9,7 @@
 // (most urgent first, each with why and one button), four numbers against the
 // period before, the links that are working, a campaign as a way to grow your
 // supporters, and where the plan stands. Shortening a link happens right
-// here — paste, press Enter, it's copied — and you stay on Home.
+// here — paste, press Enter, it's copied — and you stay here.
 //
 // Patterns borrowed on purpose: Buy Me a Coffee's step timeline, Bitly's quick
 // create, Shopify's "things to do next", HubSpot's daily task queue and
@@ -61,7 +63,7 @@ export default function DashboardPage() {
         <div className="mx-auto w-full max-w-[1280px] px-4 pb-14 pt-2 sm:px-7">
           {/* 1 — the day in one sentence */}
           <header className="mb-5">
-            <div className="font-mono text-[12px] text-ink-3 dark:text-zinc-400">{dateLabel}</div>
+            <div className="font-mono text-[12px] text-ink-3 dark:text-zinc-400">Statistics · {dateLabel}</div>
             <h1 className="mt-1 font-display text-[32px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[38px]">
               {greeting}, <span className="text-violetBrand">{name}</span>
             </h1>

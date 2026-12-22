@@ -30,7 +30,7 @@ export type Sections = {
   wall: boolean;
   heroSupport: string | null;
   heroJoin: string | null;
-  /** The phone's bottom bar, which opens support and membership. */
+  /** The phone's bottom bar, which opens support and membership: visitors' only. */
   barLabel: string | null;
 };
 
@@ -52,11 +52,14 @@ export function pageSections(input: SectionInput): Sections {
   const heroSupport = support === "card" ? `${emoji} Support` : null;
   const heroJoin = members === "tiers" && !input.members.isMember ? "Join" : null;
 
+  // The owner opens the same sheet from the "$" button at the top of their
+  // page (OwnerBar) instead: a bar pinned to the bottom of their own page got
+  // in the way of editing it (2026-12-21). Preview shows the visitors' bar.
   const bar: string[] = [];
-  if (support === "card") bar.push(`${emoji} Support`);
-  else if (support === "placeholder") bar.push("Set up support");
-  if (heroJoin) bar.push(heroJoin);
-  else if (members === "owner-empty") bar.push("Membership");
+  if (!owner) {
+    if (support === "card") bar.push(`${emoji} Support`);
+    if (heroJoin) bar.push(heroJoin);
+  }
 
   return {
     tabs,

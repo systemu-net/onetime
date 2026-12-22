@@ -120,7 +120,7 @@ export default function FanHomePage() {
           <NotificationsBell token={token} />
           {creator ? (
             <Link to={DASHBOARD_ROUTE} className="text-[13.5px] text-ink-3 hover:text-ink dark:text-zinc-400 dark:hover:text-white">
-              Dashboard
+              Your page
             </Link>
           ) : (
             <button
