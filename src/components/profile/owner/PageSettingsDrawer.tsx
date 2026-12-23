@@ -49,12 +49,19 @@ export default function PageSettingsDrawer({
   };
 
   const setVisibility = async (key: "show_photo_history" | "show_followers", on: boolean) => {
-    patchPayload((page) => ({ ...page, [key]: on }));
+    setSavingVisibility(true);
     const label = key === "show_followers" ? "followers setting" : "photo history setting";
     try {
-      await save(label, () => updateProfile(token, { privacy: { [key]: on } }), () => setVisibility(key, on));
+      await save(label, async () => {
+        const saved = await updateProfile(token, { privacy: { [key]: on } });
+        // Older servers can accept a PATCH while ignoring an unknown privacy key.
+        if (saved.privacy?.[key] !== on) throw new Error(`Could not confirm your ${label}. Reload and try again.`);
+      }, () => setVisibility(key, on));
+      patchPayload((page) => ({ ...page, [key]: on }));
     } catch {
-      patchPayload((page) => ({ ...page, [key]: !on }));
+      // Keep the confirmed value until a retry succeeds.
+    } finally {
+      setSavingVisibility(false);
     }
   };
 
@@ -114,7 +121,14 @@ export default function PageSettingsDrawer({
         </label>
         {(["show_followers", "show_photo_history"] as const).map((key) => (
           <label key={key} className="mt-2 flex cursor-pointer items-start gap-3 rounded-xl border border-dashline bg-canvas-2 p-3.5 dark:border-zinc-700 dark:bg-zinc-900">
-            <input type="checkbox" className="peer sr-only" checked={payload[key] !== false} onChange={(event) => void setVisibility(key, event.target.checked)} />
+            <input
+              type="checkbox"
+              className="peer sr-only"
+              checked={payload[key] !== false}
+              disabled={savingVisibility}
+              aria-busy={savingVisibility}
+              onChange={(event) => void setVisibility(key, event.target.checked)}
+            />
             <span
               aria-hidden="true"
               className="mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-black/15 p-0.5 transition peer-checked:bg-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-violetBrand dark:bg-white/15 dark:peer-checked:bg-zinc-100"

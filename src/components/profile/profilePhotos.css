@@ -57,6 +57,7 @@
   cursor: grab;
 }
 .photo-viewer-image[data-zoomed=true]:active { cursor: grabbing; }
+.photo-viewer-image[data-zoomed=true]:focus-visible { outline: 2px solid white; outline-offset: -3px; box-shadow: 0 0 0 1px #151519; }
 .photo-viewer button:is(.photo-viewer-prev, .photo-viewer-next) {
   position: absolute;
   top: 50%;

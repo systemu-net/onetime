@@ -172,12 +172,23 @@ function PhotoSlide({ url, alt, zoom, onZoom, onRetry }: {
   const drag = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const el = pane.current;
-    if (el) el.scrollTo((el.scrollWidth - el.clientWidth) / 2, (el.scrollHeight - el.clientHeight) / 2);
+    if (!el) return;
+    if (zoom > 1) el.focus({ preventScroll: true });
+    el.scrollTo((el.scrollWidth - el.clientWidth) / 2, (el.scrollHeight - el.clientHeight) / 2);
   }, [zoom]);
 
   if (broken) return <button type="button" onClick={onRetry}>Photo unavailable. Try again</button>;
   return (
     <div ref={pane} className="photo-viewer-image" data-zoomed={zoom > 1}
+      tabIndex={zoom > 1 ? 0 : -1}
+      role={zoom > 1 ? "region" : undefined}
+      aria-label={zoom > 1 ? `Zoomed photo, ${zoom * 100}%` : undefined}
+      onKeyDown={(event) => {
+        // Leave scrolling to the browser without also navigating the carousel.
+        if (zoom > 1 && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(event.key)) {
+          event.stopPropagation();
+        }
+      }}
       onDoubleClick={onZoom}
       onPointerDown={(event) => {
         if (zoom === 1 || event.pointerType !== "mouse") return;
