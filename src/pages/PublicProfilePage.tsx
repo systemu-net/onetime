@@ -411,7 +411,7 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
 
   const signupPath = pageData ? `${REGISTER_ROUTE}?ref=${encodeURIComponent(pageData.handle.toLowerCase())}` : REGISTER_ROUTE;
   const page = (
-    <div className="tlp tlp-page">
+    <div className={ownerPayload && !previewing ? 'tlp tlp-page tlp-owner-page' : 'tlp tlp-page'}>
       {/* Opened inside a messenger's or social app's own browser: the way out. */}
       <InAppNotice />
       {ownerPayload ? (
@@ -433,7 +433,7 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
             <ThinlyLogo height={30} />
           </RouterLink>
           <div className="tlp-topbar-actions">
-            <SearchButton tone="light" />
+            <SearchButton tone="light" showLabel />
             {loggedIn ? (
               <>
                 <NotificationsBell token={token} tone="light" />

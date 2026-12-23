@@ -12,7 +12,6 @@ import { moneyPer, plural } from "@/utils/money";
 import { Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { closeSupportSheet } from "../layout";
 import { useOwnerPage } from "./ownerContext";
 
 export default function OwnerTiers() {
@@ -30,12 +29,6 @@ export default function OwnerTiers() {
   const changed = async (next: TierListing) => {
     setListing(next);
     await refreshPublic(["tiers", "members_live", "members_enabled"]).catch(() => {});
-  };
-
-  // One dialog at a time: the phone's support sheet makes way.
-  const open = (then: () => void) => {
-    closeSupportSheet();
-    then();
   };
 
   const bringBack = async (tier: StudioTier) => {
@@ -64,7 +57,7 @@ export default function OwnerTiers() {
           onJoin={async () => false}
           ownerView
           headerAction={
-            <button type="button" className="tlp-chip" data-owner onClick={() => open(() => setManaging(true))}>
+            <button type="button" className="tlp-chip" data-owner onClick={() => setManaging(true)}>
               <Pencil size={14} aria-hidden="true" /> Edit tiers
             </button>
           }
@@ -72,7 +65,7 @@ export default function OwnerTiers() {
       ) : (
         <MembershipPlaceholder
           action={
-            <button type="button" className="tlp-chip tlp-chip--accent tlp-tier-join" onClick={() => open(() => setEditing("new"))}>
+            <button type="button" className="tlp-chip tlp-chip--accent tlp-tier-join" onClick={() => setEditing("new")}>
               <Plus size={15} aria-hidden="true" /> Make a tier
             </button>
           }

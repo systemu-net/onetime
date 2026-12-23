@@ -78,7 +78,7 @@ const TAB_INFO = {
   exclusives: { title: "Exclusives", Icon: Crown },
 };
 
-const SECTIONS: PageSection[] = ["support", "members", "links", "shop", "exclusives"];
+const SECTIONS: PageSection[] = ["support", "members", "links", "shop", "exclusives", "posts"];
 
 function hashSection(): PageSection | null {
   if (typeof window === "undefined") return null;
@@ -149,12 +149,16 @@ export default function PublicProfile({
   const [copied, setCopied] = useState(false);
   const [qrOk, setQrOk] = useState(true);
   const sideRef = useRef<HTMLElement>(null);
-  const wide = useMediaQuery(TWO_COLUMNS);
+  const desktop = useMediaQuery(TWO_COLUMNS);
+  // On profiles with a gallery the header opens support in a sheet. Other
+  // profiles keep the full support column on desktop.
+  const gallery = Boolean(posts);
+  const wide = desktop && !gallery;
 
   const tabList: PageTab[] = tabs ?? (posts !== undefined ? ["posts", "links"] : ["links"]);
   const [tab, setTab] = useState<PageTab>(() => {
     const section = openOnLoad ?? hashSection();
-    if (section === "shop" || section === "exclusives" || section === "links") return section;
+    if (section === "shop" || section === "exclusives" || section === "links" || section === "posts") return section;
     return defaultTab ?? tabList[0] ?? "links";
   });
   const active: PageTab = tabList.includes(tab) ? tab : (tabList[0] ?? "links");
@@ -168,7 +172,7 @@ export default function PublicProfile({
   /** Scroll to a section (wide screens) or open the sheet at it (phones). */
   const reveal = useCallback(
     (section: PageSection, focusId?: string) => {
-      if (section === "links" || section === "shop" || section === "exclusives") {
+      if (section === "links" || section === "shop" || section === "exclusives" || section === "posts") {
         setTab(section);
         requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({ behavior: "smooth", block: "start" }));
         return;
@@ -238,7 +242,7 @@ export default function PublicProfile({
   const live = visibleLinks(profile.links);
   const funding = profile.support;
   const contributionCount = funding?.supporters_count ?? 0;
-  const mobileBar = !wide && showBar && hasSheet;
+  const mobileBar = !desktop && showBar && hasSheet;
   const supportAction = mobileBar && supportLabel && funding
     ? `${supportLabel} · ${money(availablePicks(funding)[0] * funding.unit_price_cents, funding.currency)}`
     : null;
@@ -315,7 +319,17 @@ export default function PublicProfile({
               <Heart size={16} aria-hidden /> {funding ? "Edit support" : "Set up support"}
             </button>
           )}
-          {wide && joinLabel && (
+          {desktop && gallery && !edit && support && (
+            <button type="button" className="tlp-btn tlp-btn--accent" aria-haspopup="dialog" onClick={() => reveal("support")}>
+              <Heart size={16} aria-hidden /> Support
+            </button>
+          )}
+          {desktop && gallery && members && !joinLabel && (
+            <button type="button" className="tlp-btn tlp-btn--ghost" aria-haspopup="dialog" onClick={() => reveal("members")}>
+              <Crown size={16} aria-hidden /> Membership
+            </button>
+          )}
+          {desktop && joinLabel && (
             <button type="button" className="tlp-btn tlp-btn--ghost" onClick={() => reveal("members")}>
               <Crown size={16} aria-hidden /> {joinLabel}
             </button>
@@ -455,7 +469,7 @@ export default function PublicProfile({
   );
 
   return (
-    <div className={`tlp tlp-profile${mobileBar ? " tlp-profile--bar" : ""}`} style={accentStyle(profile.accent)}>
+    <div className={`tlp tlp-profile${gallery ? " tlp-profile--gallery" : ""}${mobileBar ? " tlp-profile--bar" : ""}`} style={accentStyle(profile.accent)}>
       <div className={wide && hasSheet ? "tlp-layout" : undefined}>
         <div className="tlp-content">
           {hero}

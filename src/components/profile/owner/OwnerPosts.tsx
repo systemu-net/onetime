@@ -8,12 +8,12 @@ import { Btn, Drawer, Modal, Skeleton } from "@/components/copilot/ui";
 import PostsSection, { type PostsOwnerTools } from "@/components/posts/PostsSection";
 import ShareSheet from "@/components/posts/ShareSheet";
 import StudioPostCard from "@/components/posts/StudioPostCard";
-import { postEditPath, POST_NEW_ROUTE, POSTS_CALENDAR_ROUTE } from "@/routes";
+import { postEditPath, POSTS_CALENDAR_ROUTE } from "@/routes";
 import type { GridPage, PostStatus, PostTile, StudioPost } from "@/types/posts";
 import { count, money } from "@/utils/money";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { Archive, CalendarDays, Ellipsis, Eye, Heart, MousePointerClick, Pencil, Pin, Plus, Share2, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useOwnerPage } from "./ownerContext";
 
@@ -26,7 +26,7 @@ const LISTS: { status: ListStatus; label: string }[] = [
 type Change = Parameters<typeof updatePost>[2];
 
 export default function OwnerPosts({ handle, first }: { handle: string; first: GridPage }) {
-  const { token, save, refreshPublic, payload } = useOwnerPage();
+  const { token, save, refreshPublic, payload, openComposer, postsRevision } = useOwnerPage();
   const [params, setParams] = useSearchParams();
   const wanted = params.get("status");
   const listStatus = LISTS.some((list) => list.status === wanted) ? (wanted as ListStatus) : null;
@@ -51,7 +51,7 @@ export default function OwnerPosts({ handle, first }: { handle: string; first: G
   );
   useEffect(() => {
     void loadCounts();
-  }, [loadCounts]);
+  }, [loadCounts, postsRevision]);
 
   // Highlights too: archiving or deleting a post can empty one.
   const refreshAll = useCallback(async () => {
@@ -94,13 +94,7 @@ export default function OwnerPosts({ handle, first }: { handle: string; first: G
   };
 
   const owner: PostsOwnerTools = {
-    toolbar: <PostsToolbar counts={counts} onOpen={setList} />,
-    newTile: (
-      <Link to={POST_NEW_ROUTE} className="tlp-tile tlp-tile--new" data-owner>
-        <Plus size={26} aria-hidden="true" />
-        <span>New post</span>
-      </Link>
-    ),
+    toolbar: (switcher) => <PostsToolbar counts={counts} onOpen={setList} openComposer={openComposer} switcher={switcher} />,
     tileActions: (tile) => (
       <TileMenu
         key={`${tile.code}:${version}`}
@@ -160,19 +154,74 @@ export default function OwnerPosts({ handle, first }: { handle: string; first: G
   );
 }
 
-/** The calendar (Phase 6), then Drafts · Scheduled · Archived when there are any. */
-function PostsToolbar({ counts, onOpen }: { counts: Record<PostStatus, number> | null; onOpen: (status: ListStatus) => void }) {
-  const lists = LISTS.filter((list) => (counts?.[list.status] ?? 0) > 0);
+function PostsToolbar({
+  counts,
+  onOpen,
+  openComposer,
+  switcher,
+}: {
+  counts: Record<PostStatus, number> | null;
+  onOpen: (status: ListStatus) => void;
+  openComposer: () => void;
+  switcher: ReactNode;
+}) {
   return (
-    <div className="tlp-posts-toolbar" data-owner>
-      <Link to={POSTS_CALENDAR_ROUTE} className="tlp-chip">
-        <CalendarDays size={14} aria-hidden="true" /> Calendar
+    <div className="tly-ui mb-3 flex flex-wrap items-center gap-1 text-[13px] font-semibold text-neutral-700" data-owner>
+      {switcher}
+      <button
+        type="button"
+        className={`min-h-11 items-center gap-1.5 rounded-lg border border-neutral-200 px-3 text-neutral-950 hover:bg-neutral-100 ${
+          switcher ? "ml-2 hidden [@container(min-width:700px)]:inline-flex" : "inline-flex"
+        }`}
+        onClick={() => openComposer()}
+        aria-haspopup="dialog"
+      >
+        <Plus size={17} aria-hidden="true" /> New post
+      </button>
+      <span className="mr-auto" />
+      {LISTS.map(({ status, label }) => {
+        const total = counts?.[status];
+        return (
+          <button
+            key={status}
+            type="button"
+            className={`min-h-11 items-center gap-1.5 rounded-lg px-1.5 hover:bg-black/5 [@container(min-width:560px)]:px-3 ${
+              status === "draft" ? "inline-flex" : "hidden [@container(min-width:560px)]:inline-flex"
+            }`}
+            onClick={() => onOpen(status)}
+            aria-haspopup="dialog"
+            title={total != null ? `${label}: ${count(total)}` : label}
+          >
+            {label}
+            <span className="text-xs font-medium tabular-nums text-neutral-500">
+              {total != null && total > 99 ? "99+" : count(total)}
+            </span>
+          </button>
+        );
+      })}
+      <Link
+        to={POSTS_CALENDAR_ROUTE}
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg hover:bg-black/5 [@container(min-width:560px)]:px-3"
+        aria-label="Calendar"
+        title="Calendar"
+      >
+        <CalendarDays size={18} aria-hidden="true" />
+        <span className="hidden [@container(min-width:560px)]:inline">Calendar</span>
       </Link>
-      {lists.map((list) => (
-        <button key={list.status} type="button" className="tlp-chip" onClick={() => onOpen(list.status)}>
-          {list.label} <b>{counts?.[list.status]}</b>
-        </button>
-      ))}
+      <Menu as="div" className="[@container(min-width:560px)]:hidden">
+        <MenuButton className="grid size-11 place-items-center rounded-lg hover:bg-black/5" aria-label="More post options" title="More post options">
+          <Ellipsis size={20} aria-hidden="true" />
+        </MenuButton>
+        <MenuItems anchor="bottom end" className="tlp tly-ui tlp-menu font-sans" data-owner>
+          {LISTS.filter(({ status }) => status !== "draft").map(({ status, label }) => (
+            <MenuItem key={status}>
+              <button type="button" className="tlp-menu-item min-h-11 justify-between" onClick={() => onOpen(status)} aria-haspopup="dialog">
+                {label} <span className="tabular-nums text-neutral-500">{count(counts?.[status])}</span>
+              </button>
+            </MenuItem>
+          ))}
+        </MenuItems>
+      </Menu>
     </div>
   );
 }
@@ -207,7 +256,12 @@ function TileMenu({
 
   return (
     <Menu as="div" className="tlp-tile-owner" data-owner>
-      <MenuButton className="tlp-tile-menu-btn" aria-label="This post: numbers and options" onClick={load}>
+      <MenuButton
+        className="tlp-tile-menu-btn"
+        aria-label={`Post options: ${tile.text_preview?.slice(0, 60) || tile.cover?.alt || tile.code}`}
+        title="Post options"
+        onClick={load}
+      >
         <Ellipsis size={18} aria-hidden="true" />
       </MenuButton>
       <MenuItems anchor="bottom end" className="tlp tly-ui tlp-menu font-sans">

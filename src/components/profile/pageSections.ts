@@ -56,7 +56,7 @@ export function pageSections(input: SectionInput): Sections {
   const members = input.members.enabled && hasMembers ? "tiers" : owner && input.members.enabled ? "owner-empty" : null;
 
   const heroSupport = support === "card" ? `${emoji} Support` : null;
-  const heroJoin = members === "tiers" && input.members.tiersCount > 0 && !input.members.isMember && input.support.live ? "Join" : null;
+  const heroJoin = !owner && members === "tiers" && input.members.tiersCount > 0 && !input.members.isMember && input.support.live ? "Join" : null;
 
   // The owner opens the same sheet from the "$" button at the top of their
   // page (OwnerBar) instead: a bar pinned to the bottom of their own page got

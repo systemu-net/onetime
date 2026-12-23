@@ -1,11 +1,10 @@
 import { fetchGridPage } from "@/apis/posts";
 import PostsSection from "@/components/posts/PostsSection";
 import { revealSection } from "@/components/profile/layout";
-import { POST_NEW_ROUTE } from "@/routes";
+import { useOptionalOwnerPage } from "@/components/profile/owner/ownerContext";
 import type { GridPage } from "@/types/posts";
 import { Crown, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
 export default function Exclusives({
   handle,
@@ -20,6 +19,7 @@ export default function Exclusives({
   editing: boolean;
   join?: "members" | "support";
 }) {
+  const owner = useOptionalOwnerPage();
   const [first, setFirst] = useState<GridPage>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -44,10 +44,10 @@ export default function Exclusives({
         <h2>
           <Crown size={19} aria-hidden /> Members only{count > 0 && <small>{count}</small>}
         </h2>
-        {editing ? (
-          <Link className="tlp-chip tlp-chip--accent" to={POST_NEW_ROUTE + "?audience=members"}>
+        {editing && owner ? (
+          <button type="button" className="tlp-chip tlp-chip--accent" aria-haspopup="dialog" onClick={() => owner.openComposer(true)}>
             <Plus size={16} /> New exclusive
-          </Link>
+          </button>
         ) : (
           join && (
             <button

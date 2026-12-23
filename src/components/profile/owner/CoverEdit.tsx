@@ -225,7 +225,7 @@ export default function CoverEdit() {
             </p>
           )}
           <div className="tlp-banner-tools" data-owner>
-            <ThemeEdit />
+            {!payload.posts_enabled && <ThemeEdit />}
             {photo || status ? (
               <Menu>
                 {/* A render prop, so "Move photo" is decided as the menu opens:

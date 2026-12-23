@@ -1,5 +1,5 @@
-// The Posts tab of a creator's page (CREATOR_PAGES.md §1): a three-column
-// grid of 4:5 tiles, pinned posts first, more as you scroll. The first page
+// The Posts tab of a creator's page (CREATOR_PAGES.md §1): a responsive
+// gallery, pinned posts first, more as you scroll. The first page
 // arrives with the profile; the rest a page at a time.
 //
 // The highlights row (HighlightsRow, below) sits above the page's tabs, in
@@ -7,8 +7,9 @@
 // tab is open.
 import { fetchGridPage, fetchHighlight } from "@/apis/posts";
 import { formatCount } from "@/components/profile/format";
+import { fullDate } from "@/utils/timeAgo";
 import type { GridPage, Highlight, PostTile } from "@/types/posts";
-import { Crown, FileText, Heart, Images, Lock, MessageCircle, Pin } from "lucide-react";
+import { Crown, FileText, Grid3X3, Heart, Images, List, Lock, MessageCircle, Pin } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import "./posts.css";
@@ -34,10 +35,10 @@ export function Tile({
 }) {
   const cover = tile.cover;
   // A locked members-only tile shows its public blur, never the photo.
-  const src = cover?.src ?? cover?.placeholder ?? null;
+  const src = tile.locked ? cover?.placeholder : cover?.src ?? cover?.placeholder;
   const counts = !tile.locked && ((tile.likes_count ?? 0) > 0 || (tile.comments_count ?? 0) > 0);
   const preview = !tile.locked && !cover ? tile.text_preview : null;
-  const label = tile.locked ? "Members-only post" : (cover?.alt ?? preview ?? "Post");
+  const label = tile.locked ? "Members-only post" : (cover?.alt || preview || "Post");
   return (
     <Link
       className={`tlp-tile${tile.locked ? " tlp-tile--locked" : ""}`}
@@ -54,7 +55,7 @@ export function Tile({
           height={cover.height}
           loading={eager ? "eager" : "lazy"}
           decoding="async"
-          style={{ backgroundImage: cover.placeholder && cover.src ? `url("${cover.placeholder}")` : undefined, backgroundSize: "cover" }}
+          style={{ backgroundImage: !tile.locked && cover.placeholder && cover.src ? `url("${cover.placeholder}")` : undefined, backgroundSize: "cover" }}
         />
       )}
       {preview && (
@@ -62,9 +63,15 @@ export function Tile({
           <span dir="auto">{preview}</span>
         </span>
       )}
+      {preview && tile.published_at && (
+        <time className="tlp-tile-date" dateTime={tile.published_at} title={fullDate(tile.published_at)}>
+          <span>{new Date(tile.published_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+        </time>
+      )}
       {tile.locked && (
         <span className="tlp-tile-lock" aria-hidden>
           <Lock size={22} />
+          <span>Members only</span>
         </span>
       )}
       {(tile.pinned || tile.photos_count > 1 || (tile.members_only && !tile.locked)) && (
@@ -74,7 +81,7 @@ export function Tile({
           {tile.photos_count > 1 && <Images />}
         </span>
       )}
-      {/* Phase 4: likes and comments, on hover (and whose it is, on a tag's page). */}
+      {/* Photo counts appear on hover; text posts keep theirs in the footer. */}
       {(counts || by) && (
         <span className="tlp-tile-counts" aria-hidden>
           {counts && (
@@ -96,10 +103,8 @@ export function Tile({
 
 /** The page owner's tools in their grid (owner/OwnerPosts.tsx). */
 export type PostsOwnerTools = {
-  /** Above the grid: the calendar, then drafts, scheduled, archived. */
-  toolbar?: ReactNode;
-  /** First in the grid: "+ New post". */
-  newTile?: ReactNode;
+  /** Place the layout switch alongside the owner's creation and planning tools. */
+  toolbar?: (switcher: ReactNode) => ReactNode;
   /** Beside each tile (never inside its link): its menu. */
   tileActions?: (tile: PostTile) => ReactNode;
 };
@@ -144,7 +149,7 @@ export function HighlightsRow({
   };
 
   const highlightButton = (highlight: Highlight) => (
-    <button key={highlight.id} type="button" className="tlp-highlight" role="listitem" onClick={() => openHighlight(highlight)}>
+    <button type="button" className="tlp-highlight" onClick={() => openHighlight(highlight)}>
       <span className="tlp-highlight-ring">
         <span style={{ background: highlight.cover?.color ?? undefined }}>
           {highlight.cover && (highlight.cover.src || highlight.cover.placeholder) ? (
@@ -161,16 +166,12 @@ export function HighlightsRow({
   return (
     <div className="tlp-highlights" role="list" aria-label="Highlights">
       {owner?.addHighlight}
-      {highlights.map((highlight) =>
-        owner?.highlightActions ? (
-          <div key={highlight.id} className="tlp-highlight-cell">
-            {highlightButton(highlight)}
-            {owner.highlightActions(highlight)}
-          </div>
-        ) : (
-          highlightButton(highlight)
-        ),
-      )}
+      {highlights.map((highlight) => (
+        <div key={highlight.id} role="listitem" className="tlp-highlight-cell">
+          {highlightButton(highlight)}
+          {owner?.highlightActions?.(highlight)}
+        </div>
+      ))}
     </div>
   );
 }
@@ -193,43 +194,70 @@ export default function PostsSection({
   const [cursor, setCursor] = useState<string | null>(first.next_cursor);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [reading, setReading] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setTiles([...first.pinned, ...first.posts]);
     setCursor(first.next_cursor);
+    setFailed(false);
+    setLoading(false);
   }, [first]);
 
   useEffect(() => {
     const el = sentinel.current;
-    if (!el || !cursor || loading || failed) return;
+    if (!el || !cursor || failed) return;
+    let active = true;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
+        if (!active || !entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
         setLoading(true);
         fetchGridPage(handle, cursor, token, exclusives)
           .then((page) => {
+            if (!active) return;
             setTiles((list) => [...list, ...page.posts.filter((tile) => !list.some((t) => t.code === tile.code))]);
             setCursor(page.next_cursor);
+            setLoading(false);
           })
-          .catch(() => setFailed(true))
-          .finally(() => setLoading(false));
+          .catch(() => {
+            if (!active) return;
+            setFailed(true);
+            setLoading(false);
+          });
       },
       { rootMargin: "800px 0px" },
     );
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [cursor, loading, failed, handle, token, exclusives]);
+    // Publishing resets the first page. Ignore an older request still in flight.
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [cursor, failed, handle, token, exclusives, first]);
+
+  // Older text posts unlock reading without reflowing the grid above them.
+  const textGrid = [...first.pinned, ...first.posts].some((tile) => !tile.cover);
+  const canRead = tiles.some((tile) => !tile.cover);
+  const switcher = canRead && (
+    <div className="tlp-post-layout" role="group" aria-label="Post layout">
+      <button type="button" aria-label="Grid view" title="Grid view" aria-pressed={!reading} onClick={() => setReading(false)}>
+        <Grid3X3 size={18} aria-hidden />
+      </button>
+      <button type="button" aria-label="Reading view" title="Reading view" aria-pressed={reading} onClick={() => setReading(true)}>
+        <List size={20} aria-hidden />
+      </button>
+    </div>
+  );
 
   return (
-    <section aria-label="Posts">
-      {owner?.toolbar}
+    <section id={exclusives ? undefined : "posts"} aria-label={exclusives ? "Exclusive posts" : "Posts"} className="tlp-posts">
+      {owner?.toolbar ? owner.toolbar(switcher) : switcher}
 
-      {tiles.length === 0 && !owner?.newTile ? (
+      {tiles.length === 0 ? (
         <div className="tlp-grid-empty">No posts yet.</div>
       ) : (
-        <div className="tlp-grid">
-          {owner?.newTile}
+        <div className={canRead && reading ? "tlp-reading" : textGrid ? "tlp-grid tlp-grid--text" : "tlp-grid"}>
           {tiles.map((tile, index) =>
             owner?.tileActions ? (
               <div key={tile.code} className="tlp-tile-cell">

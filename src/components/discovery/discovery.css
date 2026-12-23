@@ -58,7 +58,38 @@ a.tlp-tag:hover { text-decoration: underline; }
 }
 .tlp-search-clear:hover { background: rgba(15, 15, 23, 0.06); color: var(--ink-1); }
 .tlp-search-clear:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 1px; }
-.tlp-search-hint { margin: 10px 18px 0; font-size: 13px; color: var(--ink-3); }
+.tlp-search-dialog { position: fixed; inset: 0; z-index: 85; }
+.tlp-search-backdrop { position: absolute; inset: 0 0 0 76px; background: rgba(15, 15, 23, 0.22); }
+.tlp-search-panel {
+  position: absolute; inset: 0 auto 0 76px; width: 408px;
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 20px 24px; background: var(--canvas-2);
+  border-radius: 0 8px 8px 0; box-shadow: 12px 0 36px -16px rgba(15, 15, 23, 0.2);
+}
+.tlp-search-panel header { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+.tlp-search-panel header h2 { font: 750 26px/1.2 var(--font-display); }
+.tlp-search-panel header button {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--ink-2);
+}
+.tlp-search-panel header button:hover { background: #f3f3f4; }
+.tlp-search-panel .tlp-search-field { position: sticky; top: 0; z-index: 1; background: white; padding: 4px 0 12px; }
+.tlp-search-panel .tlp-search-input { height: 46px; border-radius: 8px; background: #f6f6f7; box-shadow: none; }
+.tlp-search-panel .tlp-search-input::placeholder { color: var(--ink-3); }
+.tlp-search-panel .tlp-search-h {
+  font: 650 15px/1.4 var(--font-sans); color: var(--ink-1);
+  letter-spacing: 0; text-transform: none; margin: 0 4px 12px;
+}
+.tlp-search-panel .tlp-search-section { margin-top: 18px; }
+.tlp-search-panel .tlp-search-row { padding: 10px 4px; border-radius: 8px; }
+.tlp-search-none { overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .tlp-search-panel { inset: 0; width: auto; border-radius: 0; padding: 0 16px env(safe-area-inset-bottom); }
+  .tlp-search-panel header { padding: 12px 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tlp-search-panel { animation: tlp-search-in 180ms var(--ease-out); }
+}
+@keyframes tlp-search-in { from { opacity: 0; transform: translateX(-16px); } }
 
 .tlp-search-section { margin-top: 28px; }
 .tlp-search-h {

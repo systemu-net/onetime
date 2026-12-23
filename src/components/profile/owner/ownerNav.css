@@ -1,0 +1,107 @@
+/* The public profile and visitor preview keep the full viewport. */
+.tlp-owner-page {
+  --nav-width: 76px;
+  padding-left: var(--nav-width);
+}
+.tlp-owner-nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  width: var(--nav-width);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 14px;
+  background: var(--canvas-2);
+  border-right: 1px solid var(--line-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tlp-nav-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-bottom: 36px;
+}
+.tlp-nav-brand .thinly-logo { display: none; }
+.tlp-nav-item {
+  flex: none;
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  border-radius: 8px;
+  color: var(--ink-1);
+  font-size: 16px;
+  font-weight: 500;
+  transition: background-color 150ms;
+}
+.tlp-nav-item > span:last-child { display: none; }
+.tlp-nav-item svg { width: 23px; height: 23px; stroke-width: 1.9; }
+.tlp-nav-item:hover, .tlp-nav-item[aria-current], .tlp-nav-item[aria-expanded="true"] { background: #f3f3f4; }
+.tlp-nav-item:is([aria-current], [aria-expanded="true"]) { font-weight: 700; }
+.tlp-nav-item:is([aria-current], [aria-expanded="true"]) svg { stroke-width: 2.6; }
+.tlp-owner-nav :focus-visible { outline: 2px solid var(--violet-500); outline-offset: 1px; }
+.tlp-nav-create {
+  margin: 20px 0;
+  background: var(--ink-1);
+  color: white;
+  font-weight: 600;
+}
+.tlp-nav-create:hover { background: var(--ink-2); }
+.tlp-nav-stats { margin-top: auto; }
+
+@media (max-width: 1023px) {
+  .tlp-ownerbar .tlp-theme-btn { padding: 6px; }
+  .tlp-ownerbar .tlp-theme-btn :is(svg, .tlp-theme-label) { display: none; }
+}
+
+@media (min-width: 1280px) {
+  .tlp-owner-page { --nav-width: 224px; }
+  .tlp-owner-nav:not([data-searching]) .tlp-nav-brand { justify-content: start; padding-left: 12px; }
+  .tlp-owner-nav:not([data-searching]) .thinly-logo { display: block; }
+  .tlp-owner-nav:not([data-searching]) .thinly-mark { display: none; }
+  .tlp-owner-nav:not([data-searching]) .tlp-nav-item { justify-content: start; padding: 0 14px; }
+  .tlp-owner-nav:not([data-searching]) .tlp-nav-item > span:last-child { display: inline; }
+  .tlp-owner-nav[data-searching] { width: 76px; }
+}
+
+@media (max-width: 767px) {
+  .tlp-owner-page {
+    --nav-height: calc(64px + env(safe-area-inset-bottom));
+    padding: 0 0 var(--nav-height);
+  }
+  .tlp-owner-page .tlp-toast-wrap { bottom: calc(var(--nav-height) + 10px); }
+  .tlp-owner-nav {
+    inset: auto 0 0;
+    width: auto;
+    height: var(--nav-height);
+    flex-direction: row;
+    justify-content: space-around;
+    align-items: center;
+    gap: 0;
+    padding: 0 4px env(safe-area-inset-bottom);
+    border: 0;
+    border-top: 1px solid var(--line-1);
+  }
+  .tlp-owner-nav > * { flex: 1; min-width: 0; }
+  .tlp-nav-item {
+    min-height: 52px;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--ink-2);
+  }
+  .tlp-nav-item > span:last-child { display: inline; }
+  .tlp-nav-item[aria-current] { color: var(--ink-1); background: none; }
+  .tlp-nav-create { margin: 0; color: var(--ink-1); background: none; }
+  .tlp-nav-create:hover { background: #f3f3f4; }
+  .tlp-nav-create svg { width: 32px; padding: 1px 5px; border-radius: 7px; color: white; background: var(--ink-1); }
+  .tlp-ownerbar { padding: 9px 10px; }
+  .tlp-ownerbar [role="alert"] { position: absolute; right: 10px; top: calc(100% + 6px); }
+  .tlp-ownerbar [role="status"]:empty { display: none; }
+}
