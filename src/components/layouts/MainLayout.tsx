@@ -43,7 +43,6 @@ import {
     PlusIcon,
     PresentationChartLineIcon,
     FlagIcon,
-    RectangleGroupIcon,
     UserGroupIcon,
     XMarkIcon,
 } from "@heroicons/react/24/outline";
@@ -63,7 +62,6 @@ import {
     MEMBERS_ROUTE,
     LANDING_ROUTE,
     LINKS_ROUTE,
-    PAGES_ROUTE,
     PIXELS_ROUTE,
     POST_NEW_ROUTE,
     POSTS_ROUTE,
@@ -143,9 +141,6 @@ function navGroups(user: User | null): NavGroup[] {
             items: [
                 { name: "Campaigns", href: CAMPAIGNS_HUB_ROUTE, icon: MegaphoneIcon },
                 { name: "Links", href: LINKS_ROUTE, icon: LinkIcon },
-                // Not sold any more (2026-11-28): only accounts that already
-                // have a landing page see it, and their pages keep working.
-                ...(user?.has_landing_pages ? [{ name: "Landing pages", href: PAGES_ROUTE, icon: RectangleGroupIcon }] : []),
             ],
         },
         // Step 4: set once, rarely opened — folded by default.
@@ -176,7 +171,7 @@ function navGroups(user: User | null): NavGroup[] {
 }
 
 // The item for the current page: the longest href the path equals or sits
-// under, so /campaigns/12 lights up "Campaigns" and /pages/create "Landing pages".
+// under, so /campaigns/12 lights up "Campaigns".
 function activeNavHref(pathname: string, groups: NavGroup[]): string | null {
     let best: string | null = null;
     const under = (path: string) => pathname === path || pathname.startsWith(`${path}/`);

@@ -1,5 +1,4 @@
 import { API_URL } from '@/apis/config';
-import { Page } from '@/types';
 import { http, HttpResponse } from 'msw';
 const LINKS = [
   {
@@ -66,49 +65,6 @@ const QR_CODES = [
     link_id: 103,
   },
 ];
-const PAGE: Page = {
-  lookup_code: 'sergii-demo',
-  published_lookup_code: 'sergii-demo-pub',
-  title: 'Sergii Demianchuk',
-  description: 'CTO and entrepreneur',
-  created_at: '2024-12-19T08:30:00Z',
-  updated_at: '2024-12-20T09:00:00Z',
-  links: [
-    {
-      id: '1',
-      label: 'Submit',
-      color: '#ffffff',
-      link: 'https://example.com/submit',
-    },
-    {
-      id: '2',
-      label: 'Cancel',
-      color: '#ffffff',
-      link: 'https://example.com/cancel',
-    },
-    {
-      id: '3',
-      label: 'Learn More',
-      color: '#ffffff',
-      link: 'https://example.com/learn-more',
-    },
-  ],
-  content: {
-    button: 'rounded',
-    buttonColor: '#ffffff',
-    textColor: '#8b5cf6',
-    background: '#ffffff',
-    backgroundType: 'color',
-    backgroundColor: '#3b3054',
-    profileImage: 'https://www.sdemian.com/images/Sergii-Demianchuk.jpeg',
-    social: {
-      fb: 'https://facebook.com/smariana',
-    },
-    fontFamily: 'rubik',
-  },
-};
-const pages: Page[] = [];
-
 export const handlers = [
   // http.post(
   //   `${API_URL}/users/sign_in`,
@@ -194,30 +150,4 @@ export const handlers = [
       });
     }
   ),
-    http.get(`${API_URL}/api/v1/brand_pages`, () => {
-    if (!pages.length) {
-      pages.push(PAGE);
-    }
-    return HttpResponse.json({
-      brand_pages: pages,
-    });
-  }),
-  http.get(
-    `${API_URL}/api/v1/brand_pages/:id`,
-    async ({params}) => {
-      const id = params?.id as string;
-      return HttpResponse.json({
-        page: pages.filter((page) => page.lookup_code === id)[0],
-      });
-    }
-  ),
-  http.post(`${API_URL}/api/v1/brand_pages`, async ({request}) => {
-    const {page} = await request.json() as {page: Partial<Page>};
-    const newPage = {...PAGE, ...page, id: pages.length + 1};
-    pages.push(newPage);
-
-    return HttpResponse.json({
-      page: newPage,
-    });
-  }),
 ];

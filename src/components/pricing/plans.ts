@@ -5,8 +5,7 @@
 // campaigns count, link groups have no cap). Change them together.
 //
 // The personal page leads (owner, 2026-11-28): the fee on supports and the
-// membership tiers come first. Landing pages aren't sold any more, so they
-// aren't listed; the Plan model keeps their limits for accounts that have one.
+// membership tiers come first.
 
 export type PlanId = "free" | "creator" | "influencer" | "business";
 

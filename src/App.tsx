@@ -7,7 +7,6 @@ import { NotificationProvider } from "./Notifications";
 import AboutPage from "./pages/AboutPage";
 import AnalyticsPage from "./pages/Analytics";
 import ContactPage from "./pages/ContactPage";
-import CreatePage from "./pages/CreatePage";
 import DashboardPage from "./pages/Dashboard";
 import DevelopersPage from "./pages/DevelopersPage";
 import EarningsPage from "./pages/EarningsPage";
@@ -19,12 +18,8 @@ import PrivacyPage from "./pages/legal/PrivacyPage";
 import TermsPage from "./pages/legal/TermsPage";
 import UserPolicyPage from "./pages/legal/UserPolicyPage";
 import LoginPage from "./pages/LoginPage";
-import SinglePage from "./pages/Page";
-import PagesPage from "./pages/Pages";
-import PagesMockup from "./pages/PagesMockup";
 import PixelsPage from "./pages/PixelsPage";
 import CustomDomainPage from "./pages/CustomDomainPage";
-import PageEditorMockup from "./pages/PageEditorMockup";
 import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
 import ResourcesPage from "./pages/ResourcesPage";
@@ -75,7 +70,6 @@ import {
   LEGACY_LINKS_ROUTE,
   CONTACT_ROUTE,
   COOKIES_ROUTE,
-  CREATE_PAGES_ROUTE,
   DASHBOARD_ROUTE,
   DEVELOPERS_ROUTE,
   EARNINGS_ROUTE,
@@ -84,7 +78,6 @@ import {
   FORGOT_PASSWORD_ROUTE,
   LINKS_ROUTE,
   LOGIN_ROUTE,
-  PAGES_ROUTE,
   PIXELS_ROUTE,
   CUSTOM_DOMAIN_ROUTE,
   PLANS_ROUTE,
@@ -180,46 +173,9 @@ export const App = () => {
                   </ProtectedRoute>
                 }
               />
-              <Route
-                path={PAGES_ROUTE}
-                element={
-                  <ProtectedRoute>
-                    <PagesPage />
-                  </ProtectedRoute>
-                }
-              ></Route>
-              <Route
-                path={`${PAGES_ROUTE}/:lookup_code`}
-                element={
-                  <ProtectedRoute>
-                    <SinglePage />
-                  </ProtectedRoute>
-                }
-              ></Route>
-              <Route
-                path="/pages-mockup"
-                element={
-                  <ProtectedRoute>
-                    <PagesMockup />
-                  </ProtectedRoute>
-                }
-              ></Route>
-              <Route
-                path="/pages-mockup/edit"
-                element={
-                  <ProtectedRoute>
-                    <PageEditorMockup />
-                  </ProtectedRoute>
-                }
-              ></Route>
-              <Route
-                path={CREATE_PAGES_ROUTE}
-                element={
-                  <ProtectedRoute>
-                    <CreatePage />
-                  </ProtectedRoute>
-                }
-              ></Route>
+              {/* Old builder bookmarks go to the creator's profile (or fan home). */}
+              <Route path="/pages/*" element={<Navigate to={DASHBOARD_ROUTE} replace />} />
+              <Route path="/pages-mockup/*" element={<Navigate to={DASHBOARD_ROUTE} replace />} />
               <Route
                 path={ANALYTICS_ROUTE}
                 element={

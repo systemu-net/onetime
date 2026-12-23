@@ -1,7 +1,7 @@
 // The sales cockpit — what the thin.ly sales team opens every morning:
 // how far ARR is from the goal and the pace needed, how many personal pages
 // earn, where this month's money came from and went, the paying customers to
-// save today, the free accounts ready to buy, who uses landing pages, and
+// save today, the free accounts ready to buy, and
 // which rep brought in whom. Every row carries the reason in
 // plain words and a first draft of the note to send; nothing is sent for you.
 
@@ -23,7 +23,7 @@ import MainLayout from "@/components/layouts/MainLayout";
 import type { Cockpit, Contacted, LeadRow, MoneyLine, SaveRow } from "@/types/sales";
 import { count, money, percent, plural, shortDate } from "@/utils/money";
 import { fullDate, timeAgo } from "@/utils/timeAgo";
-import { Check, Flame, HandCoins, LayoutTemplate, LifeBuoy, Mail, RefreshCw, Target, TriangleAlert, Users } from "lucide-react";
+import { Check, Flame, HandCoins, LifeBuoy, Mail, RefreshCw, Target, TriangleAlert, Users } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useCookies } from "react-cookie";
 
@@ -125,7 +125,6 @@ export default function SalesCockpitPage() {
                 <SaveList rows={data.save_list} token={token} onContacted={recordContact} />
                 <Leads rows={data.leads} token={token} onContacted={recordContact} />
               </div>
-              <LandingPagesUse data={data} />
               <WeeklyResultsTest data={data} />
               <Reps data={data} />
               {data.notes.length > 0 && (
@@ -706,97 +705,6 @@ function PersonCard({
         </div>
       </Surface>
     </li>
-  );
-}
-
-// ── Who uses landing pages ───────────────────────────────────────────────────
-
-function LandingPagesUse({ data }: { data: Cockpit }) {
-  const l = data.landing_pages;
-  const tiles = [
-    {
-      label: "Paying customers using them",
-      value: count(l.paying_in_use.customers),
-      hint: `${money(l.paying_in_use.mrr_cents)}/mo · ${count(l.paying.customers)} paying customers have one`,
-    },
-    { label: "Accounts using them", value: count(l.in_use), hint: `${count(l.accounts)} have one · ${count(l.live)} live` },
-    { label: `Made in ${l.days} days`, value: count(l.made), hint: "new landing pages" },
-    { label: `Views in ${l.days} days`, value: count(l.views), hint: "on live landing pages" },
-  ];
-  return (
-    <section>
-      <SectionTitle
-        title="Who uses landing pages"
-        hint={`To check before changing how landing pages are sold. Using one means editing it, or a live page getting views, in the last ${l.days} days.`}
-      />
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {tiles.map((tile) => (
-          <Surface key={tile.label} className="p-4">
-            <div className="text-[12.5px] text-ink-3 dark:text-zinc-400">{tile.label}</div>
-            <div className="mt-1 font-display text-[24px] font-bold tracking-[-0.02em]">{tile.value}</div>
-            <div className="mt-0.5 text-[11.5px] text-ink-4 dark:text-zinc-500">{tile.hint}</div>
-          </Surface>
-        ))}
-      </div>
-      {l.customers.length === 0 ? (
-        <div className="mt-3">
-          <EmptyCard text={`No paying customer used a landing page in the last ${l.days} days.`} />
-        </div>
-      ) : (
-        <Surface className="mt-3 overflow-x-auto p-0">
-          <table className="w-full min-w-[760px] text-left text-[13.5px]">
-            <caption className="sr-only">Paying customers who use landing pages, most revenue first</caption>
-            <thead className="whitespace-nowrap text-[12px] text-ink-3 dark:text-zinc-400">
-              <tr className="border-b border-dashline dark:border-zinc-800">
-                <th className="min-w-[13rem] px-5 py-3 font-medium">Paying customer</th>
-                <th className="px-3 py-3 font-medium">Plan</th>
-                <th className="px-3 py-3 text-right font-medium">Monthly</th>
-                <th className="px-3 py-3 text-right font-medium">Landing pages</th>
-                <th className="px-3 py-3 text-right font-medium">Views ({l.days} days)</th>
-                <th className="px-3 py-3 font-medium">Last edited</th>
-                <th className="px-5 py-3 font-medium">Personal page</th>
-              </tr>
-            </thead>
-            <tbody>
-              {l.customers.map((row) => (
-                <tr key={row.user_id} className="border-b border-dashline last:border-0 dark:border-zinc-800">
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-2 font-medium">
-                      <LayoutTemplate className="h-4 w-4 shrink-0 text-ink-4" aria-hidden="true" /> {row.name}
-                    </div>
-                    <div className="text-[12px] text-ink-4">
-                      {row.email}
-                      {row.handle && ` · @${row.handle}`}
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3">{planLabel(row.plan, row.interval)}</td>
-                  <td className="px-3 py-3 text-right font-semibold tabular-nums">{money(row.mrr_cents)}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
-                    {count(row.pages)} <span className="text-ink-4">· {count(row.live)} live</span>
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">{count(row.views)}</td>
-                  <td
-                    className="whitespace-nowrap px-3 py-3 text-ink-3 dark:text-zinc-400"
-                    title={row.last_edited_at ? fullDate(row.last_edited_at) : undefined}
-                  >
-                    {row.last_edited_at ? timeAgo(row.last_edited_at) : "—"}
-                  </td>
-                  <td className="whitespace-nowrap px-5 py-3">
-                    {row.earning_page ? (
-                      <Pill tone="good" dot>
-                        Earns
-                      </Pill>
-                    ) : (
-                      <span className="text-[12.5px] text-ink-4">Not earning</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Surface>
-      )}
-    </section>
   );
 }
 

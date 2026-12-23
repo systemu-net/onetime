@@ -15,7 +15,6 @@ export const DASHBOARD_ROUTE = "/";
 export const LOGOUT_ROUTE = "/logout";
 export const LANDING_ROUTE = "/branding";
 export const HOME_ROUTE = "/home";
-export const CREATE_PAGES_ROUTE = "/pages/create";
 export const PROFILE_ROUTE = "/settings/profile";
 export const BRAND_CLAIMS_ROUTE = "/settings/brand-claims";
 export const brandClaimsPath = (handle: string | null) => BRAND_CLAIMS_ROUTE + (handle ? claimSearch(handle) : "");
@@ -43,7 +42,6 @@ export const POSTS_CALENDAR_ROUTE = "/posts/calendar";
 /** The calendar at a day ("2026-11-30"). */
 export const calendarPath = (day?: string) => (day ? `${POSTS_CALENDAR_ROUTE}?date=${day}` : POSTS_CALENDAR_ROUTE);
 
-export const PAGES_ROUTE = "/pages";
 export const ANALYTICS_ROUTE = "/analytics";
 export const PLANS_ROUTE = "/plans";
 export const SETTINGS_ROUTE = "/settings";

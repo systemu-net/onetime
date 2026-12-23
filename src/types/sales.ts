@@ -89,36 +89,6 @@ export interface EarningPages {
   funnel: { pages: number; taking_payments: number; ever_paid: number; earning: number };
 }
 
-export interface LandingCustomer {
-  user_id: number;
-  email: string;
-  name: string;
-  handle?: string | null;
-  plan: string;
-  interval?: string | null;
-  mrr_cents: number;
-  pages: number;
-  live: number;
-  views: number;
-  last_edited_at?: string | null;
-  /** Their personal page took money in the window too. */
-  earning_page: boolean;
-}
-
-/** Who uses landing pages now. "In use": edited one, or a live one got views. */
-export interface LandingPages {
-  days: number;
-  accounts: number;
-  pages: number;
-  live: number;
-  made: number;
-  views: number;
-  in_use: number;
-  paying: MoneyLine;
-  paying_in_use: MoneyLine;
-  customers: LandingCustomer[];
-}
-
 export interface Cockpit {
   generated_at: string;
   me: { handle?: string | null; role: string };
@@ -180,7 +150,6 @@ export interface Cockpit {
   };
   funnel: { days: number; signups: number; made_a_link: number; got_a_click: number; started_paying: number };
   earning_pages: EarningPages;
-  landing_pages: LandingPages;
   save_list: SaveRow[];
   leads: LeadRow[];
   reps: RepRow[];

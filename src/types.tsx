@@ -11,8 +11,6 @@ export type User = {
     photo_uploads_enabled?: boolean;
     /** Phase 3: memberships, switched on the same way. */
     members_enabled?: boolean;
-    /** Landing pages aren't sold any more; the menu shows them only to accounts that have one. */
-    has_landing_pages?: boolean;
     avatar_url: string | null;
     role: string;
     plan: {
@@ -317,108 +315,4 @@ export type Link = {
     clicks?: Click[]; // Returned when fetching individual link
     clicks_count?: number; // Returned when fetching list of links
     is_safe: boolean; // Safety status from threat detection
-};
-
-export type PageLink = {
-    id: string;
-    label: string;
-    color: string;
-    link: string;
-    description?: string; // Used as alt/title text in rendered links
-};
-
-// Resource types for the new Resources API
-export type ResourceLink = {
-    id: number;
-    lookup_code: string;
-    original_url: string;
-    title?: string | null;
-    description?: string | null;
-    clicks_count?: number;
-    created_at: string;
-    updated_at: string;
-};
-
-export type Resource = {
-    id: number;
-    sort_order: number;
-    color?: string | null;
-    linkable_type: 'Link' | 'QrCode' | 'Image';
-    linkable: ResourceLink; // Can be expanded to include QrCode and Image types later
-};
-
-export type PortfolioWork = { title: string; category?: string; year?: string; image?: string; url?: string };
-export type PortfolioCapability = { title: string; description?: string };
-export type PortfolioContent = {
-    monogram?: string;
-    eyebrow?: string;
-    firstName?: string;
-    lastName?: string;
-    tagline?: string;
-    location?: string;
-    timezone?: string;
-    coordinates?: string;
-    availability?: string;
-    statement?: string;
-    about?: string[];
-    services?: string[];
-    work?: PortfolioWork[];
-    capabilities?: PortfolioCapability[];
-    email?: string;
-    social?: Page['content']['social'];
-};
-
-export type Page = {
-    id?: number;
-    lookup_code: string;
-    published_lookup_code: string | null;
-    title: string;
-    description?: string;
-    created_at: string;
-    updated_at: string;
-    published_at?: string | null;
-    published_url?: string | null;
-    status?: 'DRAFT' | 'PUBLISHED';  // Backend only has these two statuses
-    has_published_version?: boolean | null;
-    has_draft_version?: boolean;
-    published_version?: {
-        lookup_code: string;
-        published_at: string;
-        published_url: string;
-    };
-    links: PageLink[];
-    content: {
-        button:
-        | 'rounded-full'
-        | 'rounded'
-        | 'rounded-sm'
-        | 'rounded-lg'
-        | 'squared';
-        buttonColor: string;
-        textColor: string;
-        background: string;
-        backgroundType: string; // 'color' | 'gradient';
-        backgroundColor?: string; // For solid color background
-        gradientStart?: string; // For gradient: starting color
-        gradientEnd?: string; // For gradient: ending color
-        gradientDirection?:
-        | 'to right'
-        | 'to bottom'
-        | 'to top right'
-        | 'to bottom left'; // Gradient direction
-        fontFamily: string;
-        profileImage?: string; // Profile/avatar image URL or base64
-        backgroundImage?: string; // Full-bleed background image URL (when backgroundType === 'image')
-        social: {
-            fb?: string;
-            tiktok?: string;
-            ig?: string;
-            linkedin?: string;
-            x?: string;
-        };
-        // Which template renders this page. Defaults to the link-in-bio card.
-        template?: 'links' | 'portfolio';
-        accent?: string; // Portfolio accent (hex)
-        portfolio?: PortfolioContent;
-    };
 };

@@ -72,7 +72,7 @@ const PrivacyPage = () => {
               <ul className="mb-4 list-disc space-y-1.5 pl-5 text-[15.5px] leading-relaxed text-ink-2 marker:text-violetBrand dark:text-zinc-300 [&>li]:list-disc">
                 <li>Original URLs you shorten</li>
                 <li>Custom short link aliases</li>
-                <li>Brand page information</li>
+                <li>Profile information and any previously created landing pages</li>
                 <li>Link titles and descriptions</li>
                 <li>Categories and tags</li>
               </ul>
