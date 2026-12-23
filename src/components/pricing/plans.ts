@@ -113,8 +113,8 @@ export const COMPARE: CompareGroup[] = [
         values: { free: "10 at a time", creator: "Unlimited", influencer: "Unlimited", business: "Unlimited" },
       },
       {
-        label: "Blue Premium badge",
-        hint: "Shows a paid plan, not identity verification. The gold Verified organization badge is not for sale.",
+        label: "Premium profile badge",
+        hint: "A blue check marks Premium, not identity verification. The gold check is reserved for verified organizations.",
         premiumBadge: true,
         values: paid,
       },
