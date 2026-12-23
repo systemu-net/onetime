@@ -251,11 +251,14 @@
 .tp-badge--popular { background: var(--tp-sunset); box-shadow: 0 8px 18px -8px rgba(255, 46, 136, 0.7); }
 .tp-badge--current { background: #10b981; box-shadow: 0 8px 18px -8px rgba(16, 185, 129, 0.7); }
 .tp-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin: 0;
   font-family: "Bricolage Grotesque", "Syne", system-ui, sans-serif;
   font-size: 22px;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 .tp-tagline { margin: 6px 0 0; min-height: 2.7em; font-size: 13.5px; line-height: 1.35; color: var(--tp-ink-3); }
 .tp-price { margin: 18px 0 0; display: flex; align-items: baseline; gap: 4px; }
@@ -398,6 +401,19 @@
 .tp-hint { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--tp-ink-3); }
 .tp-cell { display: inline; font-weight: 650; color: var(--tp-ink); }
 .tp-yes, .tp-no, .tp-premium { display: inline-flex; vertical-align: middle; }
+.tp-premium {
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  color: #1446af;
+  font-size: 14px;
+  font-weight: 750;
+}
+.dark .tp-premium { color: #92caff; }
+.tp-premium .tp-premium-name { display: none; }
+@container tp (min-width: 900px) {
+  .tp-premium .tp-premium-name { display: inline; }
+}
 .tp-yes svg { width: 18px; height: 18px; color: #e8467c; stroke-width: 2.6; }
 .tp-no svg { width: 16px; height: 16px; color: var(--tp-ink-3); opacity: 0.5; }
 .tp-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

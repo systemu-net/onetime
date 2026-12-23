@@ -18,7 +18,6 @@ import type { Accent, ProfileLinkRow, ProfileSocials } from "@/types";
 import type { PageCoverPhoto } from "@/types/posts";
 import {
   ArrowUpRight,
-  BadgePlus,
   CalendarDays,
   Check,
   Crown,
@@ -375,7 +374,7 @@ export default function PublicProfile({
                 <IdentityBadge className="tlp-verified" verified={profile.verified} officialOrganization={profile.official_organization} />
               ) : promptVerify ? (
                 <RouterLink to={PLANS_ROUTE} className="tlp-getverified" title="See plans with the Premium badge">
-                  <BadgePlus size={15} /> Get Premium
+                  <IdentityBadge verified size={16} decorative /> Get Premium
                 </RouterLink>
               ) : null}
             </div>

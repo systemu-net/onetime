@@ -304,7 +304,8 @@ function CellView({ value, premiumBadge }: { value: Cell; premiumBadge?: boolean
     return premiumBadge ? (
       <span className="tp-premium">
         <span className="tp-visually-hidden">Included: </span>
-        <IdentityBadge verified size={20} />
+        <IdentityBadge verified size={24} />
+        <span className="tp-premium-name" aria-hidden="true">Premium</span>
       </span>
     ) : (
       <span className="tp-yes" role="img" aria-label="Included">
@@ -400,6 +401,7 @@ function PlanCard({
       )}
       <h3 className="tp-name" id={`tp-plan-${plan.id}`}>
         {plan.name}
+        {plan.id !== "free" && <IdentityBadge verified size={22} decorative />}
       </h3>
       <p className="tp-tagline">{plan.tagline}</p>
       <p className="tp-price">
