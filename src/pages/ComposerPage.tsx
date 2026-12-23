@@ -310,14 +310,14 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
               <LetterAvatar name={author} src={profile ? profile.avatar_url : user?.avatar_url} size={40} />
               <div className="min-w-0 leading-snug">
                 <div className="truncate text-[15px] font-semibold">{author || "Your page"}</div>
-                {handle && <div className="truncate text-[13px] text-ink-3">@{handle}</div>}
+                {handle && <div className="truncate text-[13px] text-ink-3 dark:text-zinc-400">@{handle}</div>}
               </div>
             </div>
           )}
           <label htmlFor={captionId} className={dialog ? "sr-only" : "text-[13px] font-medium"}>
             {photos.length ? "Caption" : "Post text"}
           </label>
-          <span className={cx("shrink-0 font-mono text-[11px]", caption.length > CAPTION_LIMIT ? "text-coral-d" : "text-ink-3")}>
+          <span className={cx("shrink-0 font-mono text-[11px]", caption.length > CAPTION_LIMIT ? "text-coral-d dark:text-coral" : "text-ink-3 dark:text-zinc-400")}>
             {caption.length}/{CAPTION_LIMIT}
           </span>
         </div>
@@ -329,7 +329,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
           onChange={(e) => setCaption(e.target.value)}
           placeholder="What would you like to share?"
           className={dialog
-            ? "mt-4 block h-[clamp(9rem,30dvh,20rem)] w-full resize-none border-0 bg-white p-0 text-[17px] leading-relaxed text-ink outline-none placeholder:text-ink-3 focus-visible:ring-1 focus-visible:ring-zinc-200 focus-visible:ring-offset-4 sm:h-44"
+            ? "mt-4 block h-[clamp(9rem,30dvh,20rem)] w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-relaxed text-inherit outline-none placeholder:text-ink-3 focus-visible:ring-1 focus-visible:ring-zinc-200 focus-visible:ring-offset-4 dark:placeholder:text-zinc-400 dark:focus-visible:ring-zinc-600 dark:focus-visible:ring-offset-zinc-900 sm:h-44"
             : `${inputClass} mt-1.5 resize-y`}
         />
         {photos.length > 0 ? (
@@ -356,7 +356,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             onDrop={onDrop}
             className={cx(
               "mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3",
-              dragging ? "border-violetBrand bg-lilac-2/60" : "border-dashline dark:border-zinc-700",
+              dragging ? "border-violetBrand bg-lilac-2/60 dark:bg-violetBrand/20" : "border-dashline dark:border-zinc-700",
             )}
           >
             <Btn variant="soft" size="sm" onClick={() => fileInput.current?.click()}>
@@ -368,7 +368,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
         )}
         {tags.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="text-[12px] text-ink-3">Tags:</span>
+            <span className="text-[12px] text-ink-3 dark:text-zinc-400">Tags:</span>
             {tags.map((tag) => (
               <button
                 key={tag}
@@ -379,7 +379,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                 #{tag}
               </button>
             ))}
-            <button type="button" onClick={() => tags.forEach(addTag)} className="text-[12px] font-medium text-ink-3 underline">
+            <button type="button" onClick={() => tags.forEach(addTag)} className="text-[12px] font-medium text-ink-3 underline dark:text-zinc-400">
               Add all
             </button>
           </div>
@@ -435,7 +435,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                 <button
                   type="button"
                   onClick={() => fileInput.current?.click()}
-                  className="flex h-[76px] w-[62px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-dashline text-[11px] text-ink-3 transition hover:border-ink/40 dark:border-zinc-700"
+                  className="flex h-[76px] w-[62px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-dashline text-[11px] text-ink-3 transition hover:border-ink/40 dark:border-zinc-700 dark:text-zinc-400"
                 >
                   <ImagePlus className="h-5 w-5" aria-hidden="true" />
                   Add
@@ -451,12 +451,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                   type="button"
                   onClick={() => setAspect(option.value)}
                   aria-pressed={aspect === option.value}
-                  className={cx(
-                    "rounded-full px-3 py-1.5 text-[12.5px] font-medium transition",
-                    aspect === option.value
-                      ? "bg-ink text-canvas-2 dark:bg-zinc-100 dark:text-zinc-900"
-                      : "bg-black/[0.04] text-ink-2 hover:bg-black/[0.08] dark:bg-white/5 dark:text-zinc-300",
-                  )}
+                  className={choiceClass(aspect === option.value)}
                 >
                   {option.label} <span className="opacity-60">{option.value}</span>
                 </button>
@@ -517,10 +512,10 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       }}
     />
   );
-  const comments = <WhoCanComment dialog={dialog} mode={commentsMode} onChange={setCommentsMode} />;
+  const comments = <WhoCanComment mode={commentsMode} onChange={setCommentsMode} />;
   const actions = (
     <>
-      {notice && <p className="mb-2 text-[12.5px] text-ink-3">{notice}</p>}
+      {notice && <p className="mb-2 text-[12.5px] text-ink-3 dark:text-zinc-400">{notice}</p>}
       {showEmptyError && empty && (
         <div className="mb-3">
           <ErrorNote message={uploadsEnabled ? "Write a post or add a photo." : "Write some text for your post."} />
@@ -533,7 +528,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       )}
       {(problem || preparing) && photos.length > 0 && (
         <p className="mb-3 flex items-center gap-1.5 text-[12.5px] text-ink-3 dark:text-zinc-400">
-          {problem ? <TriangleAlert className="h-3.5 w-3.5 text-coral-d" aria-hidden="true" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+          {problem ? <TriangleAlert className="h-3.5 w-3.5 text-coral-d dark:text-coral" aria-hidden="true" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
           {problem ?? "Preparing your photos…"}
         </p>
       )}
@@ -546,16 +541,16 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             value={scheduleAt}
             min={localInputValue(new Date(Date.now() + 5 * 60_000))}
             onChange={(e) => setScheduleAt(e.target.value)}
-            className={dialog ? "mt-1 block w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base" : `${inputClass} mt-1.5`}
+            className={dialog ? "mt-1 block w-full min-w-0 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-base dark:border-zinc-600 dark:[color-scheme:dark]" : `${inputClass} mt-1.5`}
           />
         </label>
       )}
       {scheduling && !live && cap && (
-        <p className={cx("mb-3 text-[12.5px]", capped ? "text-coral-d" : "text-ink-3 dark:text-zinc-400")} role={capped ? "alert" : undefined}>
+        <p className={cx("mb-3 text-[12.5px]", capped ? "text-coral-d dark:text-coral" : "text-ink-3 dark:text-zinc-400")} role={capped ? "alert" : undefined}>
           {capped
             ? `${capMessage(cap)} Post this one now or save it as a draft, or `
             : `You have ${cap.used} of ${cap.limit} scheduled posts on ${cap.plan}. `}
-          <Link to={PLANS_ROUTE} target={dialog ? "_blank" : undefined} rel="noopener" className={cx("font-semibold text-ink underline underline-offset-2", !dialog && "dark:text-zinc-100")}>
+          <Link to={PLANS_ROUTE} target={dialog ? "_blank" : undefined} rel="noopener" className="font-semibold text-ink underline underline-offset-2 dark:text-zinc-100">
             {capped ? "upgrade to schedule as many as you like" : "Paid plans have no limit"}
           </Link>
           {capped ? "." : null}
@@ -572,12 +567,12 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
               onClick={() => save(scheduling ? "scheduled" : "published")}
               loading={saving === (scheduling ? "scheduled" : "published")}
               disabled={preparing || Boolean(problem) || (scheduling && capped) || Boolean(saving)}
-              className={dialog ? "order-last min-h-11 min-w-24 !bg-ink !text-white hover:!bg-ink-2" : ""}
+              className={dialog ? "order-last min-h-11 min-w-24" : ""}
             >
               {scheduling ? "Schedule" : "Post now"}
             </Btn>
             {scheduling ? (
-              <Btn variant="ghost" onClick={() => setScheduling(false)} disabled={Boolean(saving)} className={dialog ? "min-h-11 !text-ink" : ""}>
+              <Btn variant="ghost" onClick={() => setScheduling(false)} disabled={Boolean(saving)} className={dialog ? "min-h-11" : ""}>
                 Back
               </Btn>
             ) : (
@@ -587,7 +582,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                   onClick={() => setScheduling(true)}
                   disabled={Boolean(saving)}
                   title="Schedule"
-                  className={dialog ? "min-h-11 !border-zinc-200 !bg-white !px-3 !text-ink hover:!bg-zinc-50" : ""}
+                  className={dialog ? "min-h-11 !px-3" : ""}
                 >
                   {dialog && <CalendarClock size={17} aria-hidden="true" />}
                   <span className={dialog ? "max-sm:sr-only" : undefined}>Schedule…</span>
@@ -597,7 +592,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                   onClick={() => save("draft")}
                   loading={saving === "draft"}
                   disabled={Boolean(saving) || photos.some((p) => !p.media)}
-                  className={dialog ? "order-first mr-auto min-h-11 !px-2 !text-ink-2 hover:!bg-zinc-50" : ""}
+                  className={dialog ? "order-first mr-auto min-h-11 !px-2" : ""}
                 >
                   {status === "scheduled" ? "Move to drafts" : "Save draft"}
                 </Btn>
@@ -623,10 +618,10 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
         <DialogBackdrop className="fixed inset-0 bg-ink/45" />
         <div ref={viewportRef} className="fixed inset-x-0 top-0 flex h-dvh items-center justify-center sm:p-5">
           <DialogPanel
-            className="tly-ui flex h-full w-full flex-col overflow-hidden bg-white font-sans text-ink shadow-2xl sm:h-auto sm:max-h-full sm:max-w-[560px] sm:rounded-2xl"
+            className="tly-ui flex h-full w-full flex-col overflow-hidden bg-white font-sans text-ink shadow-2xl dark:bg-zinc-900 dark:text-zinc-100 sm:h-auto sm:max-h-full sm:max-w-[560px] sm:rounded-2xl"
             aria-busy={Boolean(saving)}
           >
-            <header className="relative flex shrink-0 items-center justify-center border-b border-zinc-200 pt-[env(safe-area-inset-top)]">
+            <header className="relative flex shrink-0 items-center justify-center border-b border-zinc-200 pt-[env(safe-area-inset-top)] dark:border-zinc-700">
               <DialogTitle className="py-4 font-display text-[18px] font-bold leading-6">New post</DialogTitle>
               <button
                 type="button"
@@ -634,7 +629,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                 disabled={Boolean(saving)}
                 aria-label="Cancel"
                 title="Cancel"
-                className="absolute right-2 grid h-11 w-11 place-items-center rounded-full hover:bg-zinc-100 disabled:opacity-50"
+                className="absolute right-2 grid h-11 w-11 place-items-center rounded-full hover:bg-zinc-100 disabled:opacity-50 dark:hover:bg-white/10"
               >
                 <X size={20} aria-hidden="true" />
               </button>
@@ -642,7 +637,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 sm:flex-auto sm:px-6">
               <fieldset disabled={Boolean(saving)} className="flex min-h-full min-w-0 flex-col gap-4 pt-5">
                 {editor}
-                <div className="mt-auto divide-y divide-zinc-100 border-t border-zinc-200">
+                <div className="mt-auto divide-y divide-zinc-100 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-700">
                   <SettingRow icon={audience === "public" ? <Globe size={18} /> : <Lock size={18} />} label="Audience" value={audienceLabel}>
                     {membersOn && visibility}
                   </SettingRow>
@@ -655,7 +650,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                 </div>
               </fieldset>
             </div>
-            <footer className="max-h-[60%] shrink-0 overflow-y-auto border-t border-zinc-200 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 sm:px-6">
+            <footer className="max-h-[60%] shrink-0 overflow-y-auto border-t border-zinc-200 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 dark:border-zinc-700 sm:px-6 [&_[role=alert]]:text-red-900 dark:[&_[role=alert]]:text-coral-2">
               {actions}
             </footer>
             <Modal
@@ -727,18 +722,18 @@ function SettingRow({ icon, label, value, children }: { icon: ReactNode; label: 
     <>
       <span className="shrink-0" aria-hidden="true">{icon}</span>
       <span className="font-medium">{label}</span>
-      <span className="ml-auto min-w-0 truncate text-ink-3" title={value}>{value}</span>
+      <span className="ml-auto min-w-0 truncate text-ink-3 dark:text-zinc-400" title={value}>{value}</span>
     </>
   );
   const rowClass = "flex min-h-12 items-center gap-3 text-[14px]";
   if (!children) return <div className={rowClass}>{row}</div>;
   return (
     <details className="group">
-      <summary className={cx(rowClass, "cursor-pointer list-none hover:text-ink-2 [&::-webkit-details-marker]:hidden")}>
+      <summary className={cx(rowClass, "cursor-pointer list-none hover:text-ink-2 dark:hover:text-white [&::-webkit-details-marker]:hidden")}>
         {row}
-        <ChevronDown size={16} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180" aria-hidden="true" />
+        <ChevronDown size={16} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180 dark:text-zinc-400" aria-hidden="true" />
       </summary>
-      <div className="space-y-3 pb-4 [&_fieldset]:border-0 [&_fieldset]:pt-0 dark:[&_p]:!text-ink-3 dark:[&_a]:!text-ink">
+      <div className="space-y-3 pb-4 [&_fieldset]:border-0 [&_fieldset]:pt-0">
         {children}
       </div>
     </details>
@@ -799,7 +794,7 @@ function FocalStage({ photo, aspect, onFocal }: { photo: ComposerPhoto; aspect: 
             onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
           />
         ) : (
-          <Loader2 className="h-6 w-6 animate-spin text-ink-3" aria-hidden="true" />
+          <Loader2 className="h-6 w-6 animate-spin text-ink-3 dark:text-zinc-400" aria-hidden="true" />
         )}
         {state === "ready" && frame && (
           <span
@@ -822,13 +817,13 @@ function FocalStage({ photo, aspect, onFocal }: { photo: ComposerPhoto; aspect: 
           <div className="aspect-[4/5] overflow-hidden rounded-lg bg-black/5" style={{ background: photo.media?.dominant_color ?? undefined }}>
             {src && <img src={src} alt="" className="h-full w-full object-cover" style={{ objectPosition: position }} />}
           </div>
-          <figcaption className="mt-1 text-[11px] text-ink-3">In your grid</figcaption>
+          <figcaption className="mt-1 text-[11px] text-ink-3 dark:text-zinc-400">In your grid</figcaption>
         </figure>
         <figure className="w-[96px] sm:w-full">
           <div className="overflow-hidden rounded-lg bg-black/5" style={{ aspectRatio: ratio, background: photo.media?.dominant_color ?? undefined }}>
             {src && <img src={src} alt="" className="h-full w-full object-cover" style={{ objectPosition: position }} />}
           </div>
-          <figcaption className="mt-1 text-[11px] text-ink-3">In the post</figcaption>
+          <figcaption className="mt-1 text-[11px] text-ink-3 dark:text-zinc-400">In the post</figcaption>
         </figure>
       </div>
     </div>
@@ -928,11 +923,12 @@ function Toggle({ checked, onChange, title, hint }: { checked: boolean; onChange
   );
 }
 
-function choiceClass(selected: boolean, dialog: boolean) {
+function choiceClass(selected: boolean) {
   return cx(
     "rounded-full px-3 py-1.5 text-[12.5px] font-medium transition",
-    selected ? "bg-ink text-white" : "bg-black/[0.04] text-ink-2 hover:bg-black/[0.08]",
-    !dialog && (selected ? "dark:bg-zinc-100 dark:text-zinc-900" : "dark:bg-white/5 dark:text-zinc-300"),
+    selected
+      ? "bg-ink text-white dark:bg-zinc-100 dark:text-zinc-900"
+      : "bg-black/[0.04] text-ink-2 hover:bg-black/[0.08] dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10",
   );
 }
 
@@ -984,7 +980,7 @@ function WhoSeesIt({
               type="button"
               aria-pressed={chosen(option)}
               onClick={() => onChange(option.audience, option.tierId)}
-              className={choiceClass(chosen(option), dialog)}
+              className={choiceClass(chosen(option))}
             >
               {option.label}
             </button>
@@ -1023,7 +1019,7 @@ const COMMENT_OPTIONS: { mode: CommentsMode; label: string; hint: string }[] = [
   { mode: "off", label: "Off", hint: "Nobody can comment. Comments already there stay hidden until you turn them back on." },
 ];
 
-function WhoCanComment({ dialog, mode, onChange }: { dialog: boolean; mode: CommentsMode; onChange: (mode: CommentsMode) => void }) {
+function WhoCanComment({ mode, onChange }: { mode: CommentsMode; onChange: (mode: CommentsMode) => void }) {
   const chosen = COMMENT_OPTIONS.find((option) => option.mode === mode) ?? COMMENT_OPTIONS[0];
   return (
     <fieldset className="border-t border-dashline pt-3 dark:border-zinc-800">
@@ -1038,7 +1034,7 @@ function WhoCanComment({ dialog, mode, onChange }: { dialog: boolean; mode: Comm
             type="button"
             aria-pressed={option.mode === mode}
             onClick={() => onChange(option.mode)}
-            className={choiceClass(option.mode === mode, dialog)}
+            className={choiceClass(option.mode === mode)}
           >
             {option.label}
           </button>

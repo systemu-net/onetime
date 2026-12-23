@@ -236,9 +236,10 @@ export default function PostsSection({
     };
   }, [cursor, failed, handle, token, exclusives, first]);
 
-  // Don't change the number of columns as older pages append.
-  const hasText = [...first.pinned, ...first.posts].some((tile) => !tile.cover);
-  const switcher = hasText && (
+  // Older text posts unlock reading without reflowing the grid above them.
+  const textGrid = [...first.pinned, ...first.posts].some((tile) => !tile.cover);
+  const canRead = tiles.some((tile) => !tile.cover);
+  const switcher = canRead && (
     <div className="tlp-post-layout" role="group" aria-label="Post layout">
       <button type="button" aria-label="Grid view" title="Grid view" aria-pressed={!reading} onClick={() => setReading(false)}>
         <Grid3X3 size={18} aria-hidden />
@@ -256,7 +257,7 @@ export default function PostsSection({
       {tiles.length === 0 ? (
         <div className="tlp-grid-empty">No posts yet.</div>
       ) : (
-        <div className={hasText && reading ? "tlp-reading" : hasText ? "tlp-grid tlp-grid--text" : "tlp-grid"}>
+        <div className={canRead && reading ? "tlp-reading" : textGrid ? "tlp-grid tlp-grid--text" : "tlp-grid"}>
           {tiles.map((tile, index) =>
             owner?.tileActions ? (
               <div key={tile.code} className="tlp-tile-cell">
