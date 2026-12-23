@@ -7,9 +7,10 @@
 import { searchAll } from "@/apis/discovery";
 import { cleanQuery, enterTarget, tagPath } from "@/components/discovery/searchQuery";
 import { formatCount } from "@/components/profile/format";
+import IdentityBadge from "@/components/profile/IdentityBadge";
 import { LetterAvatar } from "@/components/support/comments";
 import type { SearchPerson, SearchResult } from "@/types/discovery";
-import { BadgeCheck, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useCookies } from "react-cookie";
 import { Link, useNavigate } from "react-router-dom";
@@ -224,7 +225,12 @@ function PersonRow({ person, onSelect }: { person: SearchPerson; onSelect?: () =
         <span className="tlp-person-who">
           <b>
             {name}
-            {person.verified && <BadgeCheck size={14} className="tlp-search-verified" aria-label="Verified" />}
+            <IdentityBadge
+              verified={person.verified}
+              officialOrganization={person.official_organization}
+              size={14}
+              className="tlp-search-verified"
+            />
           </b>
           <span>
             @{person.handle}

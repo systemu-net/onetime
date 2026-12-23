@@ -6,7 +6,8 @@
 // and in their Earnings (follows the app's dark mode): `tone` picks which.
 
 import { cx } from "@/components/copilot/classes";
-import { BadgeCheck, ChevronDown, UserRound } from "lucide-react";
+import IdentityBadge from "@/components/profile/IdentityBadge";
+import { ChevronDown, UserRound } from "lucide-react";
 import { fullDate, timeAgo } from "@/utils/timeAgo";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
@@ -145,6 +146,7 @@ export interface Owner {
   name?: string;
   avatarUrl?: string | null;
   verified?: boolean;
+  officialOrganization?: string | null;
 }
 
 /** The "• 1 reply ⌄" toggle, led by the creator's avatar as on YouTube. */
@@ -205,7 +207,7 @@ export function OwnerReply({
             )}
           >
             {owner.label}
-            {owner.verified && <BadgeCheck className="h-3.5 w-3.5 text-ink-3" aria-label="Verified" />}
+            <IdentityBadge verified={owner.verified} officialOrganization={owner.officialOrganization} size={14} />
           </span>
           {at && (
             <time dateTime={at} title={fullDate(at)} className={cx("text-[12px] text-ink-3", tone === "auto" && "dark:text-zinc-400")}>

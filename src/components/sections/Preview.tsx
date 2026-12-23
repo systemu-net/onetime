@@ -52,9 +52,6 @@ const previewStyles = `
 .tlp-avatar, .tlp-fallback { position: relative; width: 92px; height: 92px; border-radius: 9999px; object-fit: cover; z-index: 1; }
 .tlp-fallback { display: grid; place-items: center; font-weight: 700; font-size: 2rem; color: #fff; text-transform: uppercase;
     background: linear-gradient(135deg, var(--tlp-a1), var(--tlp-a2)); }
-.tlp-verified { position: absolute; right: 2px; bottom: 2px; width: 26px; height: 26px; z-index: 2; border-radius: 9999px;
-    background: linear-gradient(135deg, var(--tlp-a3), var(--tlp-a1)); display: grid; place-items: center;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.35); border: 2px solid rgba(255,255,255,0.85); }
 .tlp-social { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 9999px;
     background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.16);
     transition: transform .25s cubic-bezier(.22,1,.36,1), background .25s, box-shadow .25s; }
@@ -168,9 +165,6 @@ const Preview: React.FC<PreviewProps> = ({
                             ) : (
                                 <div className="tlp-fallback">{monogram}</div>
                             )}
-                            <span className="tlp-verified" title="Verified">
-                                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-                            </span>
                         </div>
                     </div>
                     <h1 className="tlp-reveal break-words text-center text-[1.45rem] font-bold leading-tight" style={{ animationDelay: '0.12s', letterSpacing: '-0.02em' }}>{title}</h1>

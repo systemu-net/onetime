@@ -68,7 +68,7 @@ function sections(on: Switches, extensionUrl: string | null): Section[] {
             "Your own colour across the page",
             "Edit right on the page, then check it with Preview",
             "Keep it private until you're ready",
-            paid("A verified checkmark"),
+            paid("A blue Premium badge (not identity verification)"),
           ],
         },
         on.posts && {

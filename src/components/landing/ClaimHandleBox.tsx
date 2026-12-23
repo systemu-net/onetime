@@ -5,7 +5,7 @@
 
 import { checkHandleAvailability } from "@/apis/profile";
 import { buttonClass, cx } from "@/components/copilot/classes";
-import { REGISTER_ROUTE } from "@/routes";
+import { brandClaimsPath, REGISTER_ROUTE } from "@/routes";
 import { HANDLE_MAX, claimSearch, cleanHandleInput, handleProblem, typedUnusable } from "@/utils/handles";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
@@ -23,6 +23,7 @@ type Status =
   | { state: "idle" }
   | { state: "checking" }
   | { state: "available" }
+  | { state: "protected"; handle: string; name?: string | null }
   | { state: "unavailable"; reason: string }
   // Couldn't ask (too many checks, or offline). Claiming still works: sign-up checks again.
   | { state: "unknown" };
@@ -59,6 +60,10 @@ export default function ClaimHandleBox() {
       checkHandleAvailability(handle)
         .then((result) => {
           if (!current) return;
+          if (result.reason === "protected") {
+            setStatus({ state: "protected", handle: result.brand_handle ?? handle, name: result.brand_name });
+            return;
+          }
           setStatus(result.available ? { state: "available" } : { state: "unavailable", reason: result.reason ?? "invalid" });
         })
         .catch(() => current && setStatus({ state: "unknown" }));
@@ -72,6 +77,10 @@ export default function ClaimHandleBox() {
   const claim = (event: FormEvent) => {
     event.preventDefault();
     setRefused(false);
+    if (status.state === "protected") {
+      navigate(brandClaimsPath(status.handle));
+      return;
+    }
     const problem = handle ? handleProblem(handle) : null;
     if (!handle || problem || status.state === "unavailable") {
       if (!handle) setNudge(true);
@@ -83,7 +92,7 @@ export default function ClaimHandleBox() {
     navigate(`${REGISTER_ROUTE}${claimSearch(handle)}`, { state: { focusEmail: true } });
   };
 
-  const unavailable = status.state === "unavailable";
+  const unavailable = status.state === "unavailable" || status.state === "protected";
 
   return (
     <form onSubmit={claim} noValidate className="mx-auto mt-8 w-full max-w-xl lg:mx-0">
@@ -121,7 +130,7 @@ export default function ClaimHandleBox() {
           />
         </div>
         <button type="submit" className={buttonClass("brand", "lg", "w-full sm:w-auto")}>
-          Claim my page <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          {status.state === "protected" ? "Start a brand claim" : "Claim my page"} <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
@@ -157,6 +166,12 @@ function StatusLine({ handle, status, nudge }: { handle: string; status: Status;
             <span className="font-semibold text-ink dark:text-zinc-100">thin.ly/@{handle}</span> is available.
           </span>
         </>
+      );
+    case "protected":
+      return (
+        <span className="break-words">
+          @{status.handle} is protected{status.name && ` for ${status.name}`}. Only authorized representatives can claim it.
+        </span>
       );
     case "unavailable":
       return <>{REASONS[status.reason] ?? "That name can't be used. Try another."}</>;

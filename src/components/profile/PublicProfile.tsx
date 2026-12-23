@@ -18,7 +18,7 @@ import type { Accent, ProfileLinkRow, ProfileSocials } from "@/types";
 import type { PageCoverPhoto } from "@/types/posts";
 import {
   ArrowUpRight,
-  BadgeCheck,
+  BadgePlus,
   CalendarDays,
   Check,
   Crown,
@@ -38,6 +38,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { formatCount, initials, visibleLinks, yearFrom } from "./format";
 import { accentStyle, onCloseSupportSheet, onRevealSection, type PageSection, TWO_COLUMNS } from "./layout";
 import LinksSection from "./LinksSection";
+import IdentityBadge from "./IdentityBadge";
 import OutboundLink from "./OutboundLink";
 import type { PageTab } from "./pageSections";
 import ProfileCover from "./ProfileCover";
@@ -56,6 +57,7 @@ export type ProfileView = {
   website?: string | null;
   accent: Accent;
   verified?: boolean;
+  official_organization?: string | null;
   socials?: ProfileSocials;
   social_order?: string[];
   avatar_url?: string | null;
@@ -350,11 +352,11 @@ export default function PublicProfile({
           <div className="tlp-hero-text">
             <div className="tlp-name-row">
               <h1 className="tlp-name">{edit?.name ?? name}</h1>
-              {profile.verified ? (
-                <BadgeCheck className="tlp-verified" aria-label="Verified" />
+              {profile.verified || profile.official_organization ? (
+                <IdentityBadge className="tlp-verified" verified={profile.verified} officialOrganization={profile.official_organization} />
               ) : promptVerify ? (
-                <RouterLink to={PLANS_ROUTE} className="tlp-getverified" title="Get the blue verified badge">
-                  <BadgeCheck size={15} /> Get verified
+                <RouterLink to={PLANS_ROUTE} className="tlp-getverified" title="See plans with the Premium badge">
+                  <BadgePlus size={15} /> Get Premium
                 </RouterLink>
               ) : null}
             </div>

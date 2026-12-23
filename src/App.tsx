@@ -1,4 +1,6 @@
+import { useCookies } from "react-cookie";
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation } from "react-router-dom";
+import { claimedHandle } from "./utils/handles";
 import ProtectedRoute from "./components/ProtectedRoute";
 import PublicProfilePage from "./pages/PublicProfilePage";
 import { ThemeProvider } from "./context/ThemeContext";
@@ -40,6 +42,8 @@ import LinksPage from "./pages/LinksPage";
 import PlansPage from "./pages/Plans";
 import AdminPageSpeedPage from "./pages/AdminPageSpeedPage";
 import AdminReportsPage from "./pages/AdminReportsPage";
+import AdminBrandClaimsPage from "./pages/AdminBrandClaimsPage";
+import BrandClaimsPage from "./pages/BrandClaimsPage";
 import ComposerPage from "./pages/ComposerPage";
 import PostCalendarPage from "./pages/PostCalendarPage";
 import MyPageRedirect from "./pages/MyPageRedirect";
@@ -53,6 +57,9 @@ import {
   TAG_PATTERN,
   TAG_POST_PATTERN,
   ADMIN_REPORTS_ROUTE,
+  ADMIN_BRAND_CLAIMS_ROUTE,
+  BRAND_CLAIMS_ROUTE,
+  brandAuthPath,
   ADMIN_PAGE_SPEED_ROUTE,
   POSTS_ROUTE,
   POST_NEW_ROUTE,
@@ -103,6 +110,14 @@ function MovedTo({ pathname }: { pathname: string }) {
   return <Navigate to={{ pathname, search, hash }} replace />;
 }
 
+// Keep the requested brand through sign-in without accepting arbitrary redirect URLs.
+function BrandClaimsRoute() {
+  const [cookies] = useCookies(["token"]);
+  const { search } = useLocation();
+  if (!cookies.token) return <Navigate to={brandAuthPath(LOGIN_ROUTE, claimedHandle(search))} replace />;
+  return <ProtectedRoute><BrandClaimsPage /></ProtectedRoute>;
+}
+
 export const App = () => {
   return (
     <ThemeProvider>
@@ -140,6 +155,7 @@ export const App = () => {
               {/* Protected routes */}
               {/* The old settings page held only a Billing tile; billing emails still link here. */}
               <Route path={SETTINGS_ROUTE} element={<MovedTo pathname={BILLING_ROUTE} />} />
+              <Route path={BRAND_CLAIMS_ROUTE} element={<BrandClaimsRoute />} />
               <Route
                 path={BILLING_ROUTE}
                 element={
@@ -338,6 +354,14 @@ export const App = () => {
                 element={
                   <ProtectedRoute allowFans>
                     <FanHomePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path={ADMIN_BRAND_CLAIMS_ROUTE}
+                element={
+                  <ProtectedRoute allowedRoles={["admin"]}>
+                    <AdminBrandClaimsPage />
                   </ProtectedRoute>
                 }
               />

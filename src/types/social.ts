@@ -18,6 +18,7 @@ export type CommentAuthor = {
   handle: string | null;
   avatar_url: string | null;
   verified: boolean;
+  official_organization?: string | null;
   /** The post's creator wrote it. */
   creator: boolean;
   /** Their page, when it's a public one (fans' pages are private). */

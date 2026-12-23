@@ -5,11 +5,12 @@
 import { checkHandle, updateProfile } from "@/apis/profile";
 import { cx, inputClass } from "@/components/copilot/classes";
 import { Btn } from "@/components/copilot/ui";
+import { BRAND_CLAIMS_ROUTE, brandClaimsPath } from "@/routes";
 import { handleCharacters, typedUnusable } from "@/utils/handles";
 import { getCachedUser, setCachedUser } from "@/utils/userCache";
 import { Check, Loader2 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useOwnerPage } from "./ownerContext";
 
 const HANDLE_REASONS: Record<string, string> = {
@@ -17,10 +18,11 @@ const HANDLE_REASONS: Record<string, string> = {
   too_long: "Use 30 characters at most.",
   invalid: "Use letters a–z, numbers, dots, dashes and underscores.",
   reserved: "That address is reserved.",
+  locked: "Your handle is locked while your organization is verified.",
   taken: "Someone already has that address.",
 };
 
-type CheckState = { state: "idle" | "checking" | "ok" | "bad"; message?: string };
+type CheckState = { state: "idle" | "checking" | "ok" | "bad"; message?: ReactNode };
 
 export default function HandleEditor({
   open = true,
@@ -67,6 +69,19 @@ export default function HandleEditor({
       checkHandle(token, handle)
         .then((result) => {
           if (!current) return;
+          if (result.reason === "protected") {
+            const brand = result.brand_handle ?? handle;
+            setCheck({
+              state: "bad",
+              message: (
+                <span className="break-words">
+                  @{brand} is protected{result.brand_name && ` for ${result.brand_name}`}.{" "}
+                  <Link className="font-semibold underline" to={brandClaimsPath(brand)}>Claim this brand handle</Link>
+                </span>
+              ),
+            });
+            return;
+          }
           setCheck(
             result.available
               ? { state: "ok", message: "It's free." }
@@ -120,10 +135,11 @@ export default function HandleEditor({
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
+          aria-invalid={check.state === "bad"}
           aria-describedby={`${id}-note`}
         />
       </div>
-      <p id={`${id}-note`} className={cx("mt-1.5 flex items-center gap-1.5 text-[12.5px]", check.state === "bad" ? "text-coral-d" : "text-ink-3")}>
+      <p id={`${id}-note`} role="status" className={cx("mt-1.5 flex items-center gap-1.5 text-[12.5px]", check.state === "bad" ? "text-coral-d dark:text-coral" : "text-ink-3")}>
         {!refused && check.state === "checking" && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
         {!refused && check.state === "ok" && <Check className="h-3.5 w-3.5 text-mint-d" aria-hidden="true" />}
         {refused
@@ -134,6 +150,7 @@ export default function HandleEditor({
               ? "Checking…"
               : check.message}
       </p>
+      {!changed && <Link to={BRAND_CLAIMS_ROUTE} className="text-[13px] font-medium underline">Manage brand claims</Link>}
       {changed && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Btn variant="primary" size="sm" disabled={check.state !== "ok"} loading={saving} onClick={saveHandle}>

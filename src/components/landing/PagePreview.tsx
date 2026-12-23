@@ -4,7 +4,8 @@
 // when the server has it on (switches.ts).
 
 import { cx } from "@/components/copilot/classes";
-import { BadgeCheck, HandCoins, MessageCircle } from "lucide-react";
+import IdentityBadge from "@/components/profile/IdentityBadge";
+import { HandCoins, MessageCircle } from "lucide-react";
 import type { Switches } from "./switches";
 
 const TILE_TONES = ["bg-peach", "bg-sky", "bg-mint", "bg-sun", "bg-lilac", "bg-coral-2"];
@@ -21,7 +22,7 @@ export default function PagePreview({ on }: { on: Switches }) {
             </div>
             <div className="mt-2 flex items-center gap-1.5">
               <span className="font-display text-[19px] font-bold tracking-[-0.02em]">Mira's Bakery</span>
-              <BadgeCheck className="h-4 w-4 text-violetBrand" />
+              <IdentityBadge verified />
             </div>
             <div className="font-mono text-[11px] text-ink-3 dark:text-zinc-400">@mirasbakery · 1,284 followers</div>
             <p className="mt-2 text-[12.5px] leading-snug text-ink-2 dark:text-zinc-300">

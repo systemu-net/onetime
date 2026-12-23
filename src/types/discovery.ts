@@ -7,6 +7,7 @@ export type SearchPerson = {
   display_name: string;
   avatar_url: string | null;
   verified: boolean;
+  official_organization?: string | null;
   bio: string | null;
   /** null when the page hides how many follow it. */
   followers_count: number | null;
