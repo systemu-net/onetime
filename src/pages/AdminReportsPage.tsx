@@ -1,9 +1,9 @@
 // thin.ly staff: reports about pages, oldest open one first
 // (CREATOR_PAGES.md §11). Urgent reasons are also emailed to admins at once.
-import { ExternalLink, ShieldAlert } from "lucide-react";
+import { ExternalLink, Eye, RefreshCw, ShieldAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { FanApiError, fetchAdminReports, REPORT_REASONS, resolveReport, type AdminReport } from "@/apis/fans";
-import { decideHeldPhoto, fetchHeldPhotos, PostApiError, type HeldPhoto } from "@/apis/posts";
+import { decideHeldPhoto, fetchHeldPhotos, PostApiError, previewHeldPhoto, type HeldPhoto, type PhotoDecision } from "@/apis/posts";
 import { Btn, BtnLink, ErrorNote, Pill, Skeleton } from "@/components/copilot/ui";
 import { cx, inputClass } from "@/components/copilot/classes";
 import { useFanSession } from "@/components/fans/useFanSession";
@@ -102,7 +102,7 @@ export default function AdminReportsPage() {
           </ul>
         )}
 
-        {token && <HeldPhotos token={token} />}
+        {token && <HeldPhotos key={token} token={token} />}
       </div>
     </MainLayout>
   );
@@ -112,68 +112,132 @@ export default function AdminReportsPage() {
 // staff sees them, and their posts can't go out until they're allowed.
 function HeldPhotos({ token }: { token: string }) {
   const [photos, setPhotos] = useState<HeldPhoto[] | null>(null);
+  const [remaining, setRemaining] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState<HeldPhoto | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
+    let current = true;
     fetchHeldPhotos(token)
-      .then((data) => setPhotos(data.photos))
-      .catch(() => setPhotos([]));
-  }, [token]);
+      .then((data) => {
+        if (!current) return;
+        setPhotos(data.photos);
+        setRemaining(data.held);
+      })
+      .catch(() => { if (current) setError("Couldn't load the photo queue. Refresh to try again."); });
+    return () => { current = false; };
+  }, [token, refresh]);
 
-  const decide = async (photo: HeldPhoto, decision: "allow" | "remove") => {
-    setBusy(photo.id);
+  const reload = () => {
+    setError(null);
+    setOpened(null);
+    setPhotos(null);
+    setRefresh((value) => value + 1);
+  };
+
+  const open = async (photo: HeldPhoto) => {
+    setOpened(null);
+    setLoaded(false);
+    setBusy(true);
     setError(null);
     try {
-      await decideHeldPhoto(token, photo.id, decision);
-      setPhotos((list) => list?.filter((p) => p.id !== photo.id) ?? null);
+      const detail = photo.manual_review ? await previewHeldPhoto(token, photo.id) : photo;
+      if (detail.preview) setOpened(detail);
+      else setError("Preview unavailable. Refresh the queue and try again.");
+    } catch (err) {
+      setError(err instanceof PostApiError ? err.message : "Couldn't open this photo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const decide = async (photo: HeldPhoto, decision: PhotoDecision) => {
+    if (decision === "escalate" && !window.confirm("Escalate to child safety? This blocks the photo, preserves the original and alerts the on-call team.")) return;
+    const removal = photo.manual_review
+      ? "Reject and delete this photo? For child-safety concerns, cancel and escalate instead."
+      : "Reject and delete this photo?";
+    if (decision === "remove" && !window.confirm(removal)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await decideHeldPhoto(token, photo.id, decision, photo.review_token);
+      setOpened(null);
+      if (photos?.length === 1 && remaining > 1) {
+        reload();
+      } else {
+        setPhotos((list) => list?.filter((p) => p.id !== photo.id) ?? null);
+        setRemaining((count) => Math.max(0, count - 1));
+      }
     } catch (err) {
       setError(err instanceof PostApiError ? err.message : "Couldn't save that.");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
   return (
     <section aria-labelledby="held-title" className="space-y-3 pt-4">
-      <h2 id="held-title" className="font-display text-[22px] font-bold tracking-[-0.02em]">
-        Held photos
-      </h2>
-      <p className="text-[14px] text-ink-3 dark:text-zinc-400">
-        The automatic check held these back. Allow one and its post can go out; remove it and the creator is told it can't be posted.
-      </p>
+      <div className="flex items-center justify-between">
+        <h2 id="held-title" className="font-display text-[22px] font-bold">
+          Photo review {photos && remaining > 0 && <Pill>{remaining} waiting</Pill>}
+        </h2>
+        <Btn variant="ghost" size="sm" onClick={reload} disabled={busy} title="Refresh photo queue" aria-label="Refresh photo queue">
+          <RefreshCw size={16} aria-hidden="true" />
+        </Btn>
+      </div>
       {error && <ErrorNote message={error} />}
       {photos === null ? (
-        <Skeleton className="h-28" />
+        !error && <Skeleton className="h-28" />
       ) : photos.length === 0 ? (
         <p className="rounded-bento border border-dashed border-dashline p-6 text-[14px] text-ink-3 dark:border-zinc-800">No photos waiting.</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="divide-y divide-dashline dark:divide-zinc-800">
           {photos.map((photo) => (
-            <li key={photo.id} className="flex gap-3 rounded-bento bg-canvas-2 p-3 ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10">
-              {photo.preview && <img src={photo.preview} alt="Held photo" className="h-28 w-24 rounded-lg object-cover" />}
-              <div className="min-w-0 flex-1 space-y-1.5 text-[13px]">
+            <li key={photo.id} className="space-y-3 py-3 text-[14px]">
+              <div className="flex flex-wrap items-center gap-2">
                 {photo.creator && (
-                  <a href={photo.creator.href} target="_blank" rel="noreferrer" className="font-medium underline">
+                  <a href={photo.creator.href} target="_blank" rel="noreferrer" className="break-all font-medium underline">
                     @{photo.creator.handle}
                   </a>
                 )}
+                {photo.manual_review && <Pill tone={photo.flagged ? "warn" : "neutral"}>{photo.flagged ? "Flagged by AWS" : "Manual review"}</Pill>}
+                {photo.held_at && <time className="text-xs text-ink-3 dark:text-zinc-400" dateTime={photo.held_at}>{new Date(photo.held_at).toLocaleString()}</time>}
+                <Btn variant="soft" size="sm" className="ml-auto" disabled={busy} aria-expanded={opened?.id === photo.id}
+                  onClick={() => opened?.id === photo.id ? setOpened(null) : open(photo)}>
+                  <Eye size={15} aria-hidden="true" /> {opened?.id === photo.id ? "Hide" : "Review photo"}
+                </Btn>
+              </div>
+              {photo.labels.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                   {photo.labels.map((label) => (
-                    <Pill key={`${label.name}${label.confidence}`} tone="warn">
+                    <Pill key={`${label.name}${label.confidence}`} tone="warn" className="!whitespace-normal">
                       {label.name} · {Math.round(label.confidence)}%
                     </Pill>
                   ))}
                 </div>
-                <div className="flex gap-1.5 pt-1">
-                  <Btn size="sm" variant="soft" onClick={() => decide(photo, "allow")} loading={busy === photo.id}>
-                    Allow
-                  </Btn>
-                  <Btn size="sm" variant="danger" onClick={() => decide(photo, "remove")} disabled={busy === photo.id}>
-                    Remove
-                  </Btn>
-                </div>
-              </div>
+              )}
+              {opened?.id === photo.id && opened.preview && (
+                <>
+                  <img src={opened.preview} alt="Photo awaiting review" referrerPolicy="no-referrer" draggable={false}
+                    className="max-h-[55dvh] w-full rounded-lg bg-black/5 object-contain"
+                    onLoad={() => setLoaded(true)}
+                    onError={() => { setOpened(null); setError("Preview unavailable. Refresh the queue and try again."); }} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Btn size="sm" disabled={busy || !loaded || (opened.manual_review && !opened.review_token)} onClick={() => decide(opened, "allow")}>
+                      Allow
+                    </Btn>
+                    <Btn size="sm" variant="soft" disabled={busy} onClick={() => decide(opened, "remove")}>Remove</Btn>
+                    {opened.manual_review && (
+                      <Btn size="sm" variant="danger" disabled={busy} onClick={() => decide(opened, "escalate")}>
+                        <ShieldAlert size={16} aria-hidden="true" /> Escalate
+                      </Btn>
+                    )}
+                  </div>
+                </>
+              )}
             </li>
           ))}
         </ul>

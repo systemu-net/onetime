@@ -213,6 +213,9 @@ function putFile(
 export type HeldPhoto = {
   id: number;
   status: string;
+  manual_review: boolean;
+  flagged: boolean;
+  review_token?: string;
   preview: string | null;
   labels: { name: string; parent?: string; confidence: number }[];
   creator: { handle: string; href: string } | null;
@@ -223,8 +226,14 @@ export type HeldPhoto = {
 export const fetchHeldPhotos = (token: string) =>
   call<{ photos: HeldPhoto[]; held: number }>("/api/v1/admin/held_photos", { token });
 
-export const decideHeldPhoto = (token: string, id: number, decision: "allow" | "remove") =>
-  call<{ photo: HeldPhoto }>(`/api/v1/admin/held_photos/${id}`, { token, method: "PATCH", body: json({ decision }) });
+export const previewHeldPhoto = (token: string, id: number) =>
+  call<{ photo: HeldPhoto }>(`/api/v1/admin/held_photos/${id}`, { token, cache: "no-store" }).then((r) => r.photo);
+
+export type PhotoDecision = "allow" | "remove" | "escalate";
+export const decideHeldPhoto = (token: string, id: number, decision: PhotoDecision, reviewToken?: string) =>
+  call<{ photo: HeldPhoto }>(`/api/v1/admin/held_photos/${id}`, {
+    token, method: "PATCH", body: json({ decision, review_token: reviewToken }),
+  });
 
 export const getPhoto = (token: string, id: number) => call<{ media: MediaPhoto }>(`/api/v1/media/${id}`, { token }).then((r) => r.media);
 

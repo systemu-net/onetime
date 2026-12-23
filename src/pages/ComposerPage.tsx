@@ -211,7 +211,9 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const problem = states.includes("failed")
     ? "Remove the photo that couldn't be used."
     : states.includes("held")
-      ? "A photo is waiting for a review before it can be posted."
+      ? editing && editing.status !== "draft"
+        ? "This photo needs approval before you can update the post."
+        : "Photo review pending. Save a draft and return after approval to publish."
       : null;
   const current: ComposerPhoto | undefined = photos[selected];
   const status: PostStatus = editing?.status ?? "draft";
@@ -618,7 +620,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                 <Btn
                   variant="soft"
                   onClick={() => setScheduling(true)}
-                  disabled={Boolean(saving)}
+                  disabled={Boolean(saving) || Boolean(problem)}
                   title="Schedule"
                   className={dialog ? "min-h-11 !px-3" : ""}
                 >
