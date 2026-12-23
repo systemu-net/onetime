@@ -58,14 +58,15 @@ export default function NotificationsBell({
   token,
   tone = "auto",
   buttonClassName,
-  label = false,
+  label,
+  anchor = "bottom end",
 }: {
   token: string | undefined;
   /** "light" on the creator page (always light); "auto" in the app. */
   tone?: "light" | "auto";
   buttonClassName?: string;
-  /** Say "Notifications" beside the bell. */
-  label?: boolean;
+  label?: string;
+  anchor?: "bottom end" | "right start" | "top end";
 }) {
   const [unread, setUnread] = useUnread(token);
   if (!token) return null;
@@ -82,6 +83,7 @@ export default function NotificationsBell({
           )
         }
         aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"}
+        title="Notifications"
       >
         <span className="relative inline-flex">
           <Bell size={18} aria-hidden />
@@ -91,10 +93,10 @@ export default function NotificationsBell({
             </span>
           )}
         </span>
-        {label && <span className="sr-only sm:not-sr-only sm:ml-2">Notifications</span>}
+        {label && <span>{label}</span>}
       </PopoverButton>
       <PopoverPanel
-        anchor="bottom end"
+        anchor={anchor}
         className={cx(
           "z-[75] w-[min(380px,calc(100vw-24px))] rounded-2xl bg-white p-1.5 font-sans shadow-[0_18px_48px_-14px_rgba(15,15,23,0.4)] ring-1 ring-black/5 [--anchor-gap:8px]",
           dark && "dark:bg-zinc-900 dark:ring-white/10",

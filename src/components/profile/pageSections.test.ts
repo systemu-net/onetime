@@ -48,6 +48,13 @@ describe("tabs", () => {
 });
 
 describe("support and membership", () => {
+  test("owners manage paid tiers instead of joining them, but preview keeps the visitor action", () => {
+    const owner = sections({ mode: "owner" });
+    assert.equal(owner.members, "tiers");
+    assert.equal(owner.heroJoin, null);
+    assert.equal(sections({ mode: "preview" }).heroJoin, "Join");
+  });
+
   test("a live card, the wall and Join for visitors", () => {
     const s = sections({ support: { ...base.support, wallCount: 2 } });
     assert.deepEqual(s.tabs, ["posts", "links", "supporters"]);

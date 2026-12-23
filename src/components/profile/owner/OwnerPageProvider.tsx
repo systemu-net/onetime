@@ -2,9 +2,13 @@
 // the signed-in person owns the page, previewing or not, so switching
 // Preview on and off loads nothing again.
 import { getPublicProfile, isPrivateProfile } from "@/apis/profile";
+import { toast } from "@/components/social/toast";
+import { PostComposerDialog } from "@/pages/ComposerPage";
+import type { StudioPost } from "@/types/posts";
 import type { Profile } from "@/types";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { revealSection } from "../layout";
 import { type OwnerPage, OwnerPageContext, plainError, type SaveStatus } from "./ownerContext";
 
 export default function OwnerPageProvider({
@@ -20,6 +24,11 @@ export default function OwnerPageProvider({
 }) {
   const [params, setParams] = useSearchParams();
   const preview = params.get("view") === "public";
+  const [composer, setComposer] = useState<"public" | "members" | null>(null);
+  const [postsRevision, setPostsRevision] = useState(0);
+  const openComposer = useCallback((membersOnly = false) => {
+    setComposer(membersOnly ? "members" : "public");
+  }, []);
   const setPreview = useCallback(
     (on: boolean) => {
       const next = new URLSearchParams(params);
@@ -75,9 +84,34 @@ export default function OwnerPageProvider({
     return () => window.removeEventListener("beforeunload", warn);
   }, [saving]);
 
+  const postSaved = (post: StudioPost) => {
+    setComposer(null);
+    setPostsRevision((revision) => revision + 1);
+    // The same owner can start from any tab. Return to the gallery or open
+    // the list where the new draft/scheduled post lives.
+    const next = new URLSearchParams(params);
+    next.delete("shop");
+    next.delete("item");
+    next.delete("status");
+    if (post.status === "draft" || post.status === "scheduled") next.set("status", post.status);
+    setParams(next, { replace: true });
+    revealSection("posts");
+    if (post.status === "published") {
+      void refreshPublic(["grid", "posts_count", "highlights", "exclusives_count"])
+        .catch(() => toast("Post published. Reload to see it on your page."));
+    }
+  };
+
   const value = useMemo<OwnerPage>(
-    () => ({ token, payload, preview, setPreview, status, save, dismissError, patchPayload: updatePayload, refreshPublic }),
-    [token, payload, preview, setPreview, status, save, dismissError, updatePayload, refreshPublic],
+    () => ({ token, payload, preview, setPreview, openComposer, postsRevision, status, save, dismissError, patchPayload: updatePayload, refreshPublic }),
+    [token, payload, preview, setPreview, openComposer, postsRevision, status, save, dismissError, updatePayload, refreshPublic],
   );
-  return <OwnerPageContext.Provider value={value}>{children}</OwnerPageContext.Provider>;
+  return (
+    <OwnerPageContext.Provider value={value}>
+      {children}
+      {composer && payload.posts_enabled && !preview && (
+        <PostComposerDialog membersOnly={composer === "members"} onClose={() => setComposer(null)} onSaved={postSaved} />
+      )}
+    </OwnerPageContext.Provider>
+  );
 }

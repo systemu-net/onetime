@@ -678,6 +678,69 @@ textarea.tlp-edit-input { resize: vertical; min-height: 4.4em; }
 /* Error box (used by PublicProfilePage error state) */
 .tlp-empty { max-width: 960px; margin: 0 auto; background: var(--canvas-2); border: 1px dashed var(--line-1); border-radius: var(--radius-bento); padding: 48px; text-align: center; color: var(--ink-3); font-size: 14px; }
 
+/* The gallery uses the full page width. Keep the identity block centered
+   and reserve banner space only for a creator's actual cover photo. */
+.tlp-page:has(.tlp-profile--gallery) { background: white; }
+.tlp-page:has(.tlp-profile--gallery) .tlp-topbar { background: rgba(255, 255, 255, 0.95); }
+.tlp-profile--gallery .tlp-hero {
+  max-width: 860px; margin-inline: auto; border: none; box-shadow: none;
+  overflow: visible; border-radius: 0;
+}
+.tlp-profile--gallery .tlp-banner { border-radius: 8px; }
+.tlp-profile--gallery .tlp-banner--wash:not(:has(.tlp-banner-note, .tlp-banner-busy, .tlp-banner-btn)) { height: 0; }
+.tlp-profile--gallery .tlp-banner--wash .tlp-banner-glow { display: none; }
+.tlp-profile--gallery .tlp-hero-body {
+  grid-template-columns: var(--avatar) minmax(0, 1fr);
+  gap: 16px 34px; padding: 0 6px 12px;
+}
+.tlp-profile--gallery .tlp-banner--wash + .tlp-hero-body .tlp-hero-avatar { margin-top: 14px; }
+.tlp-profile--gallery .tlp-hero-avatar { grid-area: 1 / 1 / 3; box-shadow: 0 0 0 5px white; }
+.tlp-profile--gallery .tlp-hero-grid { grid-area: 1 / 2; gap: 24px; }
+.tlp-profile--gallery .tlp-hero-text { display: flex; flex-direction: column; align-items: start; }
+.tlp-profile--gallery .tlp-name { font-size: 30px; }
+.tlp-profile--gallery .tlp-name-row:has(.tlp-verified) { flex-wrap: nowrap; }
+.tlp-profile--gallery .tlp-stats { order: -1; margin: 8px 0 0; font-size: 14px; color: var(--ink-2); }
+.tlp-profile--gallery :is(.tlp-name-row, .tlp-handle) { order: -2; }
+.tlp-profile--gallery .tlp-lead { margin-top: 9px; font: 400 16px/1.45 var(--font-sans); color: var(--ink-1); }
+.tlp-profile--gallery :is(.tlp-meta, .tlp-socials) { margin-top: 8px; }
+.tlp-profile--gallery .tlp-qr { box-shadow: none; padding: 6px; border: none; border-radius: 0; }
+.tlp-profile--gallery .tlp-actions { grid-area: 2 / 2; justify-content: start; padding: 0; }
+.tlp-profile--gallery .tlp-actions .tlp-btn { border-radius: 8px; box-shadow: none; }
+.tlp-profile--gallery .tlp-actions .tlp-btn:not([aria-label]) { flex: 1; }
+.tlp-profile--gallery .tlp-highlights-band { max-width: 860px; padding-top: 6px; margin: 0 auto 6px; }
+.tlp-profile--gallery .tlp-highlights { justify-content: safe center; }
+.tlp-profile--gallery .tlp-tabs {
+  justify-content: center; gap: 36px; border-top: 1px solid var(--line-1); border-bottom: 0; margin-bottom: 8px;
+}
+.tlp-profile--gallery .tlp-tab { padding: 14px; min-height: 48px; border: none; border-top: 2px solid transparent; margin-top: -1px; }
+.tlp-profile--gallery .tlp-tab[aria-pressed="true"] { border-color: currentColor; color: var(--ink-1); }
+.tlp-profile--gallery .tlp-tab svg { width: 18px; height: 18px; }
+@container creator (max-width: 840px) {
+  .tlp-profile--gallery .tlp-hero-body { column-gap: 22px; }
+  .tlp-profile--gallery .tlp-hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .tlp-profile--gallery .tlp-hero-aside { display: none; }
+}
+@container creator (max-width: 660px) {
+  .tlp-profile--gallery .tlp-hero { --avatar: 80px; }
+  .tlp-profile--gallery .tlp-hero-body { gap: 6px 16px; padding: 0 2px 6px; }
+  .tlp-profile--gallery .tlp-hero-grid, .tlp-profile--gallery .tlp-hero-text { display: contents; }
+  .tlp-profile--gallery .tlp-hero-avatar { grid-area: 1 / 1 / 4; }
+  .tlp-profile--gallery .tlp-banner--wash + .tlp-hero-body .tlp-hero-avatar { margin-top: 4px; }
+  .tlp-profile--gallery .tlp-name-row { grid-area: 1 / 2; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+  .tlp-profile--gallery .tlp-name { font-size: 22px; }
+  .tlp-profile--gallery .tlp-verified { width: 18px; height: 18px; }
+  .tlp-profile--gallery .tlp-handle { grid-area: 2 / 2; margin: 0; overflow-wrap: anywhere; min-width: 0; }
+  .tlp-profile--gallery .tlp-stats { grid-area: 3 / 2; font-size: 13px; margin: 0; }
+  .tlp-profile--gallery :is(.tlp-lead, .tlp-meta, .tlp-socials, .tlp-actions) {
+    grid-area: auto / 1 / auto / -1; min-width: 0; overflow-wrap: anywhere; margin-top: 6px;
+  }
+  .tlp-profile--gallery .tlp-actions { order: 1; }
+  .tlp-profile--gallery .tlp-actions .tlp-btn { height: 44px; }
+  .tlp-profile--gallery .tlp-lead { font-size: 15px; }
+  .tlp-profile--gallery .tlp-tabs { justify-content: space-around; gap: 0; }
+  .tlp-profile--gallery .tlp-tab { padding: 10px 4px; }
+}
+
 /* ── Brand splash (seamless loading screen) ─────────────────────────────── */
 .tlp-splash {
   position: fixed;

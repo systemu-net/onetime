@@ -128,7 +128,85 @@
   .tlp-tile img { transition: none; }
 }
 
-/* ── The owner's grid: New post, a menu on each tile, drafts and the rest ── */
+/* The profile gallery scales with available width, not the viewport.
+   Keep the same columns as pages append so the visible rows don't jump. */
+.tlp-posts { scroll-margin-top: 126px; }
+.tlp-post-layout {
+  display: flex; width: fit-content; align-items: center; padding: 2px;
+  border-radius: 8px; background: #f2f2f3;
+}
+.tlp-posts > .tlp-post-layout { margin: 0 auto 12px; }
+.tlp-post-layout button {
+  display: grid; place-items: center; width: 44px; height: 40px;
+  color: var(--ink-3); border-radius: 6px;
+}
+.tlp-post-layout button:hover { color: var(--ink-1); }
+.tlp-post-layout [aria-pressed="true"] { background: white; color: var(--ink-1); box-shadow: 0 1px 3px #0002; }
+.tlp-post-layout button:focus-visible { outline: 2px solid var(--violet-500); }
+.tlp-posts .tlp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+.tlp-posts .tlp-tile { border-radius: 2px; container: post / inline-size; }
+.tlp-posts .tlp-tile:has(.tlp-tile-text) {
+  display: flex; align-items: end; gap: 6px; padding: 0 8% 12px;
+}
+.tlp-posts .tlp-tile-text { padding: 45px 8% 36px; align-items: start; }
+.tlp-posts .tlp-tile-text span { font: 600 17px/1.32 var(--font-sans); -webkit-line-clamp: 6; }
+.tlp-tile-date { display: none; }
+.tlp-posts .tlp-tile-date {
+  display: block; flex: 1; container: postdate / inline-size; white-space: nowrap;
+  color: var(--ink-3); font: 500 12px/1.2 var(--font-sans);
+}
+/* Keep the exact date on the post, but drop it from tight grid footers. */
+@container postdate (max-width: 43px) {
+  .tlp-tile-date span { display: none; }
+}
+.tlp-posts .tlp-tile-text ~ .tlp-tile-counts {
+  position: static; margin-left: auto; color: var(--ink-3); font-size: 12px; font-weight: 500;
+  gap: 8px; text-shadow: none; opacity: 1;
+}
+.tlp-posts .tlp-tile-counts span { gap: 4px; }
+.tlp-posts .tlp-tile-text ~ .tlp-tile-counts svg { width: 14px; height: 14px; }
+.tlp-posts .tlp-tile:has(.tlp-tile-text):hover::after { background: rgba(0, 0, 0, 0.04); }
+.tlp-posts .tlp-tile:focus-visible { outline-offset: -3px; }
+.tlp-posts .tlp-tile-badges { top: 12px; right: 8%; }
+@container tlpmain (min-width: 700px) {
+  .tlp-posts .tlp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container tlpmain (min-width: 920px) {
+  .tlp-posts .tlp-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@container tlpmain (min-width: 1150px) {
+  .tlp-posts .tlp-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container tlpmain (max-width: 519px) {
+  .tlp-posts .tlp-grid--text { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 156px) {
+  .tlp-posts .tlp-tile-text span { font-size: 15px; -webkit-line-clamp: 5; }
+}
+@container (max-width: 130px) {
+  .tlp-posts .tlp-tile-text span { -webkit-line-clamp: 4; }
+}
+@container post (max-width: 120px) {
+  .tlp-posts .tlp-tile-badges { gap: 3px; right: 5px; }
+  .tlp-posts .tlp-tile-badges svg { width: 13px; height: 13px; }
+  .tlp-posts .tlp-tile-counts { flex-direction: column; gap: 4px; }
+  .tlp-posts .tlp-tile-text ~ .tlp-tile-counts { display: none; }
+  .tlp-posts .tlp-tile-text span { -webkit-line-clamp: 2; }
+}
+
+/* Reading uses the same links, permissions, pagination and menus as the grid. */
+.tlp-reading { display: grid; gap: 12px; max-width: 640px; margin-inline: auto; }
+.tlp-reading .tlp-tile { aspect-ratio: auto; min-height: 120px; border-radius: 8px; }
+.tlp-reading .tlp-tile img { max-height: 480px; height: auto; }
+.tlp-reading .tlp-tile:has(.tlp-tile-text) { padding: 0 18px 14px; flex-wrap: wrap; gap: 16px; }
+.tlp-reading .tlp-tile .tlp-tile-text {
+  position: static; flex-basis: 100%; padding: 44px 0 0; box-shadow: none;
+}
+.tlp-reading .tlp-tile .tlp-tile-text span { display: block; font: 500 16px/1.45 var(--font-sans); }
+.tlp-reading .tlp-tile-badges { right: 18px; }
+.tlp-reading > .tlp-tile:not(:has(.tlp-tile-badges)) .tlp-tile-text { padding-top: 18px; }
+
+/* ── The owner's grid: a menu on each tile, drafts and the rest ── */
 .tlp-tile-cell { position: relative; min-width: 0; }
 .tlp-tile-cell > .tlp-tile { width: 100%; }
 .tlp-tile-owner { position: absolute; top: 6px; left: 6px; z-index: 2; }
@@ -139,17 +217,10 @@
   opacity: 0; transition: opacity 0.15s;
 }
 .tlp-tile-cell:hover .tlp-tile-menu-btn, .tlp-tile-menu-btn:focus-visible, .tlp-tile-menu-btn[data-open] { opacity: 1; }
-.tlp-tile-menu-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tlp-tile-menu-btn:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 2px; }
 @media (hover: none) { .tlp-tile-menu-btn { opacity: 1; } }
-.tlp-tile--new {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  border: 1.5px dashed #a3a3a3; color: #525252;
-  font-family: var(--font-sans); font-size: 14px; font-weight: 600; text-decoration: none;
-}
-.tlp-tile--new::after { display: none; }
-.tlp-tile--new:hover { background: #ededed; }
-.tlp-posts-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.tlp-posts-toolbar b { font-weight: 700; }
+.tlp-tile-cell:has(.tlp-tile-text) .tlp-tile-menu-btn { color: var(--ink-2); background: none; opacity: 1; }
+.tlp-tile-menu-btn::after { content: ""; position: absolute; inset: -5px; }
 .tlp-highlight-cell { position: relative; flex: 0 0 auto; }
 .tlp-highlight-edit {
   position: absolute; top: 0; right: 0; width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
@@ -209,8 +280,11 @@
 .tlp-tile--locked:hover img { transform: scale(1.18); }
 .tlp-tile-lock {
   position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
-  color: #fff;
+  color: #fff; flex-direction: column; gap: 8px; background: rgba(15, 15, 23, 0.54);
 }
+.tlp-tile-lock span { font: 600 12px/1.3 var(--font-sans); text-align: center; }
+.tlp-tile--locked:not(:has(img)) .tlp-tile-lock { background: #fafafa; color: var(--ink-2); box-shadow: inset 0 0 0 1px #e5e5e5; }
+.tlp-tile--locked:not(:has(img)) .tlp-tile-lock svg { background: #ededed; }
 /* A dark disc so the lock reads on any blur, light or dark. */
 .tlp-tile-lock svg {
   box-sizing: content-box; padding: 12px; border-radius: 999px;

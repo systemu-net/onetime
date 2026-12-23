@@ -14,6 +14,8 @@ export type OwnerPage = {
   /** Previewing: the page exactly as visitors see it, no owner controls. */
   preview: boolean;
   setPreview: (on: boolean) => void;
+  openComposer: (membersOnly?: boolean) => void;
+  postsRevision: number;
   status: SaveStatus;
   /** Every write goes through here: it shows "Saving…", "Saved" or the
    * error in the owner bar, and rethrows so the field can stay open. */
