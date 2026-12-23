@@ -32,11 +32,12 @@ import PostPanel from "@/components/posts/PostPanel";
 import { Tile } from "@/components/posts/PostsSection";
 import type { RequireAccount } from "@/components/social/comments/CommentsList";
 import NotificationsBell from "@/components/social/NotificationsBell";
+import BackButton from "@/components/discovery/BackButton";
 import SearchButton from "@/components/discovery/SearchButton";
 import PostSupportSheet from "@/components/support/PostSupportSheet";
 import { socialError, toast } from "@/components/social/toast";
 import ToastHost from "@/components/social/ToastHost";
-import { DASHBOARD_ROUTE, FAN_HOME_ROUTE } from "@/routes";
+import { DASHBOARD_ROUTE, FAN_HOME_ROUTE, HOME_ROUTE } from "@/routes";
 import type { FullPost } from "@/types/posts";
 import type { FollowedCreator, SavedPost } from "@/types/social";
 import { getCachedUser, invalidateUserCache } from "@/utils/userCache";
@@ -114,11 +115,14 @@ export default function FanHomePage() {
 
   return (
     <div className="tly-ui min-h-screen bg-canvas font-sans text-ink dark:bg-zinc-950 dark:text-zinc-100">
-      <header className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-5 sm:px-6">
-        <Link to={FAN_HOME_ROUTE} className="font-display text-[22px] font-bold tracking-[-0.02em]">
-          thin<span className="text-violetBrand">.ly</span>
-        </Link>
-        <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-10 mx-auto flex max-w-3xl items-center justify-between gap-2 bg-canvas/95 px-3 py-3 backdrop-blur sm:px-6 sm:py-4 dark:bg-zinc-950/95">
+        <div className="flex items-center gap-1 sm:gap-3">
+          <BackButton fallback={creator ? DASHBOARD_ROUTE : HOME_ROUTE} />
+          <Link to={FAN_HOME_ROUTE} replace className="font-display text-[22px] font-bold">
+            thin<span className="text-violetBrand">.ly</span>
+          </Link>
+        </div>
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <SearchButton />
           <NotificationsBell token={token} />
           {creator ? (
