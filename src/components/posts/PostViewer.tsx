@@ -21,7 +21,7 @@ import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type { RequireAccount } from "@/components/social/comments/CommentsList";
 import type { FollowControl } from "@/components/social/FollowButton";
-import PostPanel, { type JoinHandler } from "./PostPanel";
+import PostPanel from "./PostPanel";
 
 const PHONE = "(max-width: 899px)";
 
@@ -60,9 +60,6 @@ type Props = {
   accent?: string | null;
   onNavigate: (code: string) => void;
   onClose: () => void;
-  /** Phase 3: join the tier a locked members-only post asks for. Resolves
-   * true when the browser is on its way to checkout. */
-  onJoin?: JoinHandler;
   /** "Already a member? Sign in", for a visitor who isn't signed in. */
   onSignIn?: () => void;
   /** The creator viewing their own post: "Support this post" shows but doesn't pay. */
@@ -93,7 +90,6 @@ export default function PostViewer({
   accent,
   onNavigate,
   onClose,
-  onJoin,
   onSignIn,
   ownerView = false,
   ownerActions,
@@ -221,7 +217,6 @@ export default function PostViewer({
       inline={inline}
       token={token}
       onSupport={setSupporting}
-      onJoin={onJoin}
       onSignIn={token ? undefined : onSignIn}
       ownerView={ownerView || item.viewer?.owner === true}
       ownerActions={ownerActions}

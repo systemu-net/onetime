@@ -49,7 +49,7 @@ export type JoinRequest =
 export const startMembership = (
   token: string,
   handle: string,
-  request: JoinRequest & { cid?: string | null; utm?: unknown; referrer?: string; post_code?: string },
+  request: JoinRequest & { cid?: string | null; utm?: unknown; referrer?: string; post_code?: string; unlock_post?: boolean },
 ) => call<{ url: string }>(`${profilePath(handle)}/memberships`, { token, method: "POST", body: json(request) });
 
 export const confirmMembership = (token: string, handle: string, sessionId: string, signal: AbortSignal) =>

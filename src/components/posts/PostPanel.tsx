@@ -14,16 +14,14 @@ import IdentityBadge from "@/components/profile/IdentityBadge";
 import SupportSheet from "@/components/profile/SupportSheet";
 import type { FullPost } from "@/types/posts";
 import type { SupportCardInfo } from "@/types/support";
-import { moneyPer } from "@/utils/money";
+import PostUnlock from "./PostUnlock";
 import ReportDialog from "@/components/fans/ReportDialog";
-import { Bookmark, Crown, EyeOff, Flag, Heart, Lock, MessageCircle, QrCode, Send } from "lucide-react";
+import { Bookmark, Crown, EyeOff, Flag, Heart, MessageCircle, QrCode, Send } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import Caption from "./Caption";
 import PhotoCarousel from "./PhotoCarousel";
 import "@/components/social/social.css";
-
-export type JoinHandler = (tierId: number) => Promise<boolean>;
 
 function timeAgo(iso: string | null): string {
   if (!iso) return "";
@@ -42,82 +40,6 @@ function initials(name: string) {
   return name.replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "@";
 }
 
-// A members-only post this visitor can't open: its public blur at the post's
-// shape, and the way in (CREATOR_PAGES.md §1, phase 3).
-function LockedMedia({
-  post,
-  onJoin,
-  onSignIn,
-  pageHref,
-}: {
-  post: FullPost;
-  onJoin?: JoinHandler;
-  onSignIn?: () => void;
-  /** Away from the creator's page (the feed): join there. */
-  pageHref?: string;
-}) {
-  const ratio = post.aspect === "1:1" ? "1 / 1" : post.aspect === "1.91:1" ? "1.91 / 1" : "4 / 5";
-  const photo = post.photos[0];
-  const offer = post.join;
-  const [joining, setJoining] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const join = async () => {
-    if (!offer || !onJoin) return;
-    setJoining(true);
-    setError(null);
-    try {
-      // On the way to checkout: keep saying so until the page changes.
-      if (!(await onJoin(offer.tier_id))) setJoining(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Nothing was charged.");
-      setJoining(false);
-    }
-  };
-
-  return (
-    // `clip`, not `hidden`: a hidden box can still be scrolled (focus coming
-    // back to "Sign in" did), which slid the blur and the text off-centre.
-    <div className="tlp-carousel" style={{ aspectRatio: ratio, position: "relative", overflow: "clip", background: photo?.color ?? "#2b2b36" }}>
-      {photo?.placeholder && (
-        // Fills the box whatever its height works out to; scaled past the
-        // edges so the blur never fades to the background there.
-        <img
-          src={photo.placeholder}
-          alt=""
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(18px)", transform: "scale(1.2)" }}
-        />
-      )}
-      <div className="tlp-locked">
-        <Lock size={28} aria-hidden />
-        <b>{offer ? `For ${offer.name} members` : "For members"}</b>
-        {offer && onJoin && (
-          <button type="button" className="tlp-chip tlp-chip--accent" disabled={joining} onClick={join}>
-            {joining ? "Opening checkout…" : `Join for ${moneyPer(offer.price_cents, offer.currency, offer.interval)} to see this`}
-          </button>
-        )}
-        {!onJoin && pageHref && (
-          <RouterLink className="tlp-chip tlp-chip--accent" to={pageHref}>
-            {offer ? `Join for ${moneyPer(offer.price_cents, offer.currency, offer.interval)}` : "See how to join"}
-          </RouterLink>
-        )}
-        {error && (
-          <span className="tlp-locked-small" role="alert">
-            {error}
-          </span>
-        )}
-        {onSignIn && (
-          <span className="tlp-locked-small">
-            Already a member?{" "}
-            <button type="button" onClick={onSignIn}>
-              Sign in
-            </button>
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
 
 export default function PostPanel({
   post,
@@ -128,7 +50,6 @@ export default function PostPanel({
   inline,
   token,
   onSupport,
-  onJoin,
   onSignIn,
   ownerView = false,
   ownerActions,
@@ -147,7 +68,6 @@ export default function PostPanel({
   inline: boolean;
   token?: string;
   onSupport?: (post: FullPost) => void;
-  onJoin?: JoinHandler;
   onSignIn?: () => void;
   ownerView?: boolean;
   ownerActions?: (post: FullPost) => ReactNode;
@@ -225,7 +145,7 @@ export default function PostPanel({
   };
 
   const supporters = post.support.supporters_count;
-  const textOnly = !post.locked && post.photos.length === 0;
+  const singleColumn = post.locked || post.photos.length === 0;
   const commentsOn = open && rule !== null && rule !== "off";
   const name = (
     <b>
@@ -265,14 +185,10 @@ export default function PostPanel({
   );
 
   return (
-    <article className={`tlp-viewer-panel${textOnly ? " tlp-viewer-panel--text" : ""}`} aria-label={`Post by @${handle}`}>
-      {!textOnly && (
+    <article className={`tlp-viewer-panel${singleColumn ? " tlp-viewer-panel--text" : ""}${post.locked ? " tlp-viewer-panel--locked" : ""}`} aria-label={`Post by @${handle}`}>
+      {!singleColumn && (
         <div className="tlp-viewer-media" onDoubleClick={onDoubleClick} onTouchEnd={onTouchEnd}>
-          {post.locked ? (
-            <LockedMedia post={post} onJoin={onJoin} onSignIn={onSignIn} pageHref={authorHref ? `${authorHref}/p/${post.code}` : undefined} />
-          ) : (
-            <PhotoCarousel photos={post.photos} aspect={post.aspect} priority={priority} />
-          )}
+          <PhotoCarousel photos={post.photos} aspect={post.aspect} priority={priority} />
           {burst > 0 && (
             <span key={burst} className="tlp-heart-burst" aria-hidden>
               <Heart size={96} fill="currentColor" strokeWidth={0} />
@@ -303,9 +219,7 @@ export default function PostPanel({
         </header>
         <div className="tlp-viewer-body">
           {post.locked ? (
-            <p className="tlp-viewer-caption" style={{ color: "var(--ink-3)" }}>
-              <Lock size={14} style={{ display: "inline", verticalAlign: "-2px" }} aria-hidden /> This post is for members.
-            </p>
+            <PostUnlock post={post} requireAccount={requireAccount} onSignIn={onSignIn} />
           ) : post.caption ? (
             <Caption text={post.caption} />
           ) : null}

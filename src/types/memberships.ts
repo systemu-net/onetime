@@ -27,7 +27,8 @@ export type ViewerMembership = {
 
 /** What it takes to open a locked post. */
 export type JoinOffer = {
-  tier_id: number;
+  tier_id: number | null;
+  benefits?: string[];
   name: string;
   price_cents: number;
   currency: string;

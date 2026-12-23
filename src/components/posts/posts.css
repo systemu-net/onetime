@@ -290,14 +290,13 @@
   box-sizing: content-box; padding: 12px; border-radius: 999px;
   background: rgba(15, 15, 23, 0.42); backdrop-filter: blur(2px);
 }
-.tlp-locked {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; padding: 24px; text-align: center; color: #fff; background: rgba(15, 15, 23, 0.25);
+.tlp-tile-lock .tlp-tile-teaser {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  width: 82%; font: 500 14px/1.35 var(--font-sans); overflow-wrap: anywhere;
 }
-.tlp-locked b { font-size: 17px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
-.tlp-locked .tlp-chip { border-color: transparent; }
-.tlp-locked-small { font-size: 13px; color: rgba(255, 255, 255, 0.92); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
-.tlp-locked-small button { appearance: none; border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+@container post (max-width: 155px) {
+  .tlp-tile-lock .tlp-tile-teaser { display: none; }
+}
 
 /* ── Footer: Made with thin.ly ──────────────────────────────────────────── */
 /* "Made with thin.ly" (MadeWithThinly): thin.ly's icon on its night tile, then
@@ -399,6 +398,39 @@
 .tlp-chip--accent { background: var(--ink-1); border-color: var(--ink-1); color: #fff; }
 .tlp-chip--accent:hover { background: var(--ink-2); }
 .tlp-chip:focus-visible { outline: 2px solid var(--violet-500); outline-offset: 2px; }
+
+/* The preview and the purchase stay together, including on text-only posts. */
+.tlp-viewer-panel--locked { width: min(508px, 100%); }
+.tlp-viewer-panel.tlp-viewer-panel--locked .tlp-viewer-body { padding: 24px; }
+.tlp-unlock { display: grid; gap: 14px; overflow-wrap: anywhere; color: var(--ink-2); }
+.tlp-unlock-cover {
+  position: relative; display: grid; place-items: center; overflow: hidden;
+  height: clamp(100px, 20dvh, 180px); margin: -24px -24px 4px; background: var(--ink-2);
+}
+.tlp-unlock-cover img {
+  position: absolute; inset: 0; object-fit: cover; width: 100%; height: 100%;
+  filter: blur(16px); transform: scale(1.15);
+}
+.tlp-unlock-cover span, .tlp-unlock-label {
+  display: inline-flex; align-items: center; gap: 7px; justify-self: start;
+  font: 600 13px/1.4 var(--font-sans);
+}
+.tlp-unlock-cover span {
+  position: relative; justify-self: center; padding: 7px 12px; border-radius: 20px;
+  background: rgba(0,0,0,0.62); color: white;
+}
+.tlp-unlock-label { color: #865808; }
+.tlp-unlock-label svg { fill: #ffdf8e; }
+.tlp-unlock h2 { margin: 0; color: var(--ink-1); font: 650 23px/1.3 var(--font-display); }
+.tlp-unlock p { margin: 0; }
+.tlp-unlock-perks ul { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.tlp-unlock-perks li { display: flex; gap: 8px; align-items: flex-start; }
+.tlp-unlock-perks svg { flex: none; margin-top: 3px; color: #197055; }
+.tlp-unlock-action { justify-content: center; min-height: 46px; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.tlp-unlock-action:disabled { cursor: progress; opacity: .75; }
+.tlp-unlock-login { text-align: center; font-size: 13px; color: var(--ink-3); }
+.tlp-unlock-login button { color: var(--ink-1); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.tlp-viewer-panel--locked .tlp-viewer-time { margin-top: 18px; letter-spacing: 0; }
 
 /* The photos: one frame at the post's shape, swiped or stepped through. */
 .tlp-carousel { position: relative; width: 100%; }

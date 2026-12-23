@@ -31,6 +31,7 @@ import FanSignInSheet from '@/components/fans/FanSignInSheet';
 import ProfileMoreMenu from '@/components/fans/ProfileMoreMenu';
 import PostsSection, { HighlightsRow } from '@/components/posts/PostsSection';
 import PostViewer from '@/components/posts/PostViewer';
+import PostMembershipReturn from '@/components/posts/PostMembershipReturn';
 import MembersSection from '@/components/memberships/MembersSection';
 import { closeSupportSheet } from '@/components/profile/layout';
 import { visibleLinks, yearFrom } from '@/components/profile/format';
@@ -46,13 +47,14 @@ import SearchButton from '@/components/discovery/SearchButton';
 import ToastHost from '@/components/social/ToastHost';
 import { toast } from '@/components/social/toast';
 import '@/components/social/social.css';
-import { captureArrival, readArrival } from '@/utils/attribution';
+import { captureArrival } from '@/utils/attribution';
 import { startWebVitals } from '@/utils/webVitals';
 import { useSessionKey } from '@/hooks/useSessionKey';
 import '@/components/profile/profile.css';
 import '@/components/posts/posts.css';
 import { getPublicProfile, isPrivateProfile } from '@/apis/profile';
-import { startMembership, type JoinRequest } from '@/apis/memberships';
+import type { JoinRequest } from '@/apis/memberships';
+import { joinMembership } from '@/components/memberships/join';
 import { DASHBOARD_ROUTE, FAN_HOME_ROUTE, MEMBERS_ROUTE, REGISTER_ROUTE } from '@/routes';
 import type { Profile, PublicProfileResponse } from '@/types';
 import { getCachedUser } from '@/utils/userCache';
@@ -155,6 +157,17 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
   // arrived on the post's own link, or from elsewhere in the app, lands on
   // the creator's page rather than wherever they were before.
   const pagePath = `/@${handle}`;
+  const unlock = code && searchParams.get('unlock');
+  const postPath = `${pagePath}/p/${code}`;
+  const unlockConfirmed = useCallback(() => {
+    onConfirmed();
+    navigate(postPath, { replace: true });
+  }, [navigate, onConfirmed, postPath]);
+  useEffect(() => {
+    if (unlock !== 'cancelled' || state.status !== 'ready') return;
+    navigate(postPath, { replace: true });
+    toast('Membership checkout cancelled.');
+  }, [navigate, postPath, state.status, unlock]);
   const fromPage = Boolean((location.state as { fromPage?: boolean } | null)?.fromPage);
   const openPost = (next: string) => navigate(`${pagePath}/p/${next}`, { replace: Boolean(code), state: location.state });
   const closePost = () => {
@@ -224,18 +237,7 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
   // A tier, or "Make this monthly": off to Stripe Checkout, credited to how
   // they arrived and to the post they were looking at.
   const join = (request: JoinRequest, why: string) =>
-    withAccount(why, async (jwt) => {
-      const arrival = readArrival();
-      const { url } = await startMembership(jwt, handle, {
-        ...request,
-        cid: arrival?.cid ?? null,
-        utm: arrival?.utm,
-        referrer: arrival?.referrer || undefined,
-        post_code: code,
-      });
-      window.location.assign(url);
-      return true;
-    });
+    withAccount(why, (jwt) => joinMembership(jwt, handle, request, { post_code: code }));
   const joinTier = (tierId: number) => join({ tier_id: tierId }, 'to become a member');
   const supportMonthly = (amountCents: number) => join({ monthly_amount_cents: amountCents }, 'to support every month');
 
@@ -483,7 +485,17 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
           (isPrivateProfile(state.data) ? <PrivateProfileCard name={state.data.display_name} /> : renderPage(state.data))}
       </main>
 
-      {code && state.status === 'ready' && !isPrivateProfile(state.data) && state.data.posts_enabled && (
+      {code && pageData?.posts_enabled && unlock === 'success' && (
+        <PostMembershipReturn
+          handle={pageData.handle}
+          token={token}
+          sessionId={searchParams.get('session_id')}
+          onSignIn={signIn}
+          onConfirmed={unlockConfirmed}
+          onClose={closePost}
+        />
+      )}
+      {code && unlock !== 'success' && state.status === 'ready' && !isPrivateProfile(state.data) && state.data.posts_enabled && (
         <PostViewer
           key={sequence ? `h:${sequence[0]}` : 'grid'}
           handle={state.data.handle}
@@ -493,7 +505,6 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
           support={state.data.support ?? null}
           onNavigate={openPost}
           onClose={closePost}
-          onJoin={state.data.members_live ? joinTier : undefined}
           onSignIn={signIn}
           ownerView={state.data.is_owner === true}
           ownerActions={ownerPayload && !previewing ? (post) => <EditPostButton code={post.code} /> : undefined}

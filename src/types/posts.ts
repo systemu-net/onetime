@@ -9,6 +9,7 @@ export type PostTile = {
   code: string;
   photos_count: number;
   text_preview?: string | null;
+  public_preview?: string | null;
   pinned: boolean;
   aspect: PostAspect;
   published_at: string | null;
@@ -88,6 +89,8 @@ export type FullPost = {
   members_only?: boolean;
   locked?: boolean;
   join?: import("./memberships").JoinOffer | null;
+  public_preview?: string | null;
+  viewer_membership_id?: number | null;
   support: { ask: boolean; supporters_count: number | null };
   author: {
     handle: string;
@@ -140,6 +143,7 @@ export type PostStats = {
 
 /** A post as its creator sees it. */
 export type StudioPost = {
+  public_preview?: string | null;
   id: number;
   code: string | null;
   status: PostStatus;
@@ -208,6 +212,7 @@ export type StudioCollection = {
 
 export type ComposeRequest = Partial<{
   caption: string;
+  public_preview: string | null;
   photo_ids: number[];
   alt_texts: Record<string, string>;
   aspect: PostAspect;
