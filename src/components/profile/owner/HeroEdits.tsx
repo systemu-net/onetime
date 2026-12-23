@@ -5,11 +5,12 @@
 import { deleteAvatarApi, updateAvatarApi } from "@/apis/authentication";
 import { invalidateUserCache } from "@/utils/userCache";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { ArrowDown, ArrowUp, Camera, Globe, Loader2, MapPin, Palette, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Globe, Images, Loader2, MapPin, Palette, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { FaGlobe } from "react-icons/fa6";
 import { ACCENTS, accentHex, NAMED_ACCENT_HEX } from "../accents";
 import { ColorWheel } from "../ColorWheel";
+import ProfilePhotoViewer from "../ProfilePhotoViewer";
 import EditPopover from "../edit/EditPopover";
 import InlineText from "../edit/InlineText";
 import { SOCIAL_PLATFORM_MAP, SOCIAL_PLATFORMS } from "../socialPlatforms";
@@ -312,6 +313,7 @@ const MAX_PHOTO = 5 * 1024 * 1024;
 /** The camera on the owner's photo: upload a new one, or remove it. */
 export function AvatarEdit() {
   const { token, payload, save, patchPayload } = useOwnerPage();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -326,7 +328,7 @@ export function AvatarEdit() {
     try {
       const url = await save("photo", async () => {
         const [data, err] = await updateAvatarApi(token, file);
-        if (err || !data?.avatar_url) throw new Error("Your photo didn't upload. Try again, or choose another one.");
+        if (err || !data?.avatar_url) throw new Error(err || "Your photo didn't upload. Try again, or choose another one.");
         return data.avatar_url as string;
       });
       patchPayload((page) => ({ ...page, avatar_url: `${url}${url.includes("?") ? "&" : "?"}v=${Date.now()}` }));
@@ -362,9 +364,17 @@ export function AvatarEdit() {
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
         </MenuButton>
         <MenuItems anchor="bottom end" className="tlp tly-ui tlp-menu font-sans">
+          {payload.avatar_url && payload.show_photo_history !== false && payload.is_public !== false && (
+            <p className="max-w-60 px-2.5 py-2 text-xs text-ink-3">Previous photos are public. You can hide them in Page settings.</p>
+          )}
           <MenuItem>
             <button type="button" className="tlp-menu-item" onClick={() => input.current?.click()}>
               <Camera size={15} aria-hidden="true" /> Upload a new photo
+            </button>
+          </MenuItem>
+          <MenuItem>
+            <button type="button" className="tlp-menu-item" onClick={() => setHistoryOpen(true)}>
+              <Images size={15} aria-hidden="true" /> Photo history
             </button>
           </MenuItem>
           {payload.avatar_url && (
@@ -376,6 +386,16 @@ export function AvatarEdit() {
           )}
         </MenuItems>
       </Menu>
+      {historyOpen && (
+        <ProfilePhotoViewer
+          name={payload.display_name || payload.handle}
+          handle={payload.handle}
+          avatar={payload.avatar_url}
+          token={token}
+          owner
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
     </>
   );
 }

@@ -37,6 +37,7 @@ export type LinkState = 'active' | 'paused' | 'expired' | 'draft';
 export type ProfilePrivacy = {
     is_public: boolean;
     show_followers: boolean;
+    show_photo_history?: boolean;
     allow_follow: boolean;
     allow_messages: boolean;
 };
@@ -103,6 +104,7 @@ export type Profile = {
     followers_count?: number | null;
     // Phase 4: the owner's "Show how many people follow you" switch…
     show_followers?: boolean;
+    show_photo_history?: boolean;
     // …and, for a signed-in visitor, whether they follow this page.
     viewer?: { following: boolean };
     // owner-only: the words that hold comments for review, whether common

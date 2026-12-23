@@ -271,6 +271,8 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
       <PublicProfile
         key={data.handle}
         profile={data}
+        token={token}
+        preview={mode === 'preview'}
         promptVerify={editing}
         edit={
           editing

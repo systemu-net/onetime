@@ -143,7 +143,7 @@ export const updateAvatarApi = async (jwtToken, file) => {
     }
 
     const errorMessage = await response.json();
-    return ['', errorMessage.message || 'Failed to upload avatar'];
+    return ['', errorMessage.errors?.[0] || errorMessage.message || 'Failed to upload avatar'];
   } catch (error) {
     return ['', `Server down: ${error}`];
   }

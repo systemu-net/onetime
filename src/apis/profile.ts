@@ -110,6 +110,31 @@ export const updateProfileLinks = async (
 
 // ─── Public (by handle) ───────────────────────────────────────────────────
 
+export type ProfilePhoto = {
+  id: number | null; // The current avatar has no history row.
+  uploaded_at: string | null;
+  url: string;
+};
+
+export async function getProfilePhotos(handle: string, token: string | undefined, preview: boolean, signal: AbortSignal) {
+  const path = `/api/v1/profiles/${encodeURIComponent(handle)}/photos`;
+  const res = await fetch(`${API_URL}${path}${preview ? "?preview=1" : ""}`, {
+    headers: token ? { Authorization: token } : undefined,
+    signal,
+  });
+  if (!res.ok) throw new Error("Could not load photo history.");
+  const { photos }: { photos: ProfilePhoto[] } = await res.json();
+  return photos;
+}
+
+export async function deleteProfilePhoto(token: string, id: number) {
+  const res = await fetch(`${API_URL}/api/v1/profile/photos/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(token),
+  });
+  if (!res.ok) throw new Error("Could not delete this photo.");
+}
+
 // Token is optional — when present the API sets is_owner so an owner can
 // "view as visitor". Handle may include dots; the leading @ is stripped.
 export const getPublicProfile = async (
