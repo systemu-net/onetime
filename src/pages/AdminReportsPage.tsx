@@ -203,7 +203,7 @@ function HeldPhotos({ token }: { token: string }) {
                     @{photo.creator.handle}
                   </a>
                 )}
-                {photo.manual_review && <Pill tone={photo.flagged ? "warn" : "neutral"}>{photo.flagged ? "Flagged by AWS" : "Manual review"}</Pill>}
+                {photo.manual_review && <Pill tone={photo.flagged ? "warn" : "neutral"}>{photo.flagged ? "Flagged for review" : "Manual review"}</Pill>}
                 {photo.held_at && <time className="text-xs text-ink-3 dark:text-zinc-400" dateTime={photo.held_at}>{new Date(photo.held_at).toLocaleString()}</time>}
                 <Btn variant="soft" size="sm" className="ml-auto" disabled={busy} aria-expanded={opened?.id === photo.id}
                   onClick={() => opened?.id === photo.id ? setOpened(null) : open(photo)}>
