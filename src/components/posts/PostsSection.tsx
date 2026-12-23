@@ -38,7 +38,7 @@ export function Tile({
   const src = tile.locked ? cover?.placeholder : cover?.src ?? cover?.placeholder;
   const counts = !tile.locked && ((tile.likes_count ?? 0) > 0 || (tile.comments_count ?? 0) > 0);
   const preview = !tile.locked && !cover ? tile.text_preview : null;
-  const label = tile.locked ? "Members-only post" : (cover?.alt || preview || "Post");
+  const label = tile.locked ? ["Members-only post", tile.public_preview].filter(Boolean).join(": ") : (cover?.alt || preview || "Post");
   return (
     <Link
       className={`tlp-tile${tile.locked ? " tlp-tile--locked" : ""}`}
@@ -72,6 +72,7 @@ export function Tile({
         <span className="tlp-tile-lock" aria-hidden>
           <Lock size={22} />
           <span>Members only</span>
+          {tile.public_preview && <span className="tlp-tile-teaser" dir="auto">{tile.public_preview}</span>}
         </span>
       )}
       {(tile.pinned || tile.photos_count > 1 || (tile.members_only && !tile.locked)) && (

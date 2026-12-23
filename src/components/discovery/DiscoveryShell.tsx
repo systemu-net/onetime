@@ -3,13 +3,15 @@
 // without an account.
 import MadeWithThinly from "@/components/brand/MadeWithThinly";
 import ThinlyLogo from "@/components/brand/ThinlyLogo";
+import ThinlyMark from "@/components/brand/ThinlyMark";
 import { type SignInGate, useSignInGate } from "@/components/fans/useSignInGate";
 import NotificationsBell from "@/components/social/NotificationsBell";
-import { DASHBOARD_ROUTE, FAN_HOME_ROUTE, REGISTER_ROUTE } from "@/routes";
+import { DASHBOARD_ROUTE, FAN_HOME_ROUTE, HOME_ROUTE, REGISTER_ROUTE } from "@/routes";
 import { getCachedUser } from "@/utils/userCache";
 import { type ReactNode, useEffect } from "react";
 import { useCookies } from "react-cookie";
 import { Link } from "react-router-dom";
+import BackButton from "./BackButton";
 import SearchButton from "./SearchButton";
 import "@/components/profile/profile.css";
 import "@/components/posts/posts.css";
@@ -35,6 +37,7 @@ export default function DiscoveryShell({
   const own = useSignInGate(token);
   const account = gate ?? own;
   const isFan = Boolean(token) && getCachedUser()?.onboarding === "fan";
+  const home = !token ? HOME_ROUTE : isFan ? FAN_HOME_ROUTE : DASHBOARD_ROUTE;
 
   useEffect(() => {
     const before = document.title;
@@ -47,15 +50,19 @@ export default function DiscoveryShell({
   return (
     <div className="tlp tlp-page tlp-discovery">
       <header className="tlp-topbar">
-        <Link to={DASHBOARD_ROUTE} className="tlp-wordmark" aria-label="thin.ly home">
-          <ThinlyLogo height={30} />
-        </Link>
+        <div className="flex items-center gap-1 sm:gap-3">
+          <BackButton fallback={home} />
+          <Link to={home} className="tlp-wordmark" aria-label="thin.ly home">
+            <ThinlyLogo height={30} />
+            <ThinlyMark size={30} />
+          </Link>
+        </div>
         <div className="tlp-topbar-actions">
           {search && <SearchButton tone="light" />}
           {token ? (
             <>
               <NotificationsBell token={token} tone="light" />
-              <Link to={isFan ? FAN_HOME_ROUTE : DASHBOARD_ROUTE} className="tlp-link-muted">
+              <Link to={home} className="tlp-link-muted">
                 {isFan ? "Following" : "Your page"}
               </Link>
             </>

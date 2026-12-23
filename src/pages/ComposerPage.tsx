@@ -13,7 +13,7 @@ import { useOptionalOwnerPage } from "@/components/profile/owner/ownerContext";
 import { type ComposerPhoto, MAX_PHOTOS, photoSrc, photoState, usePhotoUploads } from "@/components/posts/composer/usePhotoUploads";
 import { futureInput } from "@/components/posts/calendar/calendarDates";
 import { capMessage, capReached, schedulingCap } from "@/components/posts/calendar/schedulingCap";
-import { DASHBOARD_ROUTE, PLANS_ROUTE, profilePath } from "@/routes";
+import { DASHBOARD_ROUTE, EARNINGS_ROUTE, PLANS_ROUTE, profilePath } from "@/routes";
 import type { StudioTier } from "@/types/memberships";
 import type { ComposeRequest, PostAspect, PostStatus, StudioPost } from "@/types/posts";
 import type { CommentsMode } from "@/types/social";
@@ -117,6 +117,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const [loadingPost, setLoadingPost] = useState(Boolean(editingId));
   const [selected, setSelected] = useState(0);
   const [caption, setCaption] = useState("");
+  const [publicPreview, setPublicPreview] = useState("");
   const [aspect, setAspect] = useState<PostAspect>("4:5");
   const [askSupport, setAskSupport] = useState(false);
   const [showCount, setShowCount] = useState(false);
@@ -126,6 +127,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const [audience, setAudience] = useState<"public" | "members">(membersOnly ? "members" : "public");
   const [minTierId, setMinTierId] = useState<number | null>(null);
   const [tiers, setTiers] = useState<StudioTier[] | null>(null);
+  const [membershipsLive, setMembershipsLive] = useState<boolean | undefined>(profile?.members_live);
   // From the calendar (Phase 6): a new post set for the day picked there
   // (?at=2026-11-30T09:00), ready to schedule.
   const [planned] = useState(() => (editingId ? null : futureInput(at, new Date())));
@@ -154,6 +156,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
         load(post.photos);
         post.photos.forEach((photo) => described.current.add(photo.id));
         setCaption(post.caption ?? "");
+        setPublicPreview(post.public_preview ?? "");
         setAspect(post.aspect);
         setAskSupport(post.ask_for_support);
         setShowCount(post.show_support_count);
@@ -171,7 +174,10 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   useEffect(() => {
     if (!membersOn) return;
     listTiers(token)
-      .then((listing) => setTiers(listing.tiers))
+      .then((listing) => {
+        setTiers(listing.tiers);
+        setMembershipsLive(listing.live);
+      })
       .catch(() => setTiers([]));
   }, [membersOn, token]);
 
@@ -265,6 +271,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       show_support_count: showCount,
       comments_mode: commentsMode,
       ...(membersOn ? { audience, min_tier_id: audience === "members" ? minTierId : null } : {}),
+      ...(audience === "members" ? { public_preview: publicPreview.trim() || null } : {}),
       photo_ids: photos.map((p) => p.media!.id),
       alt_texts: Object.fromEntries(photos.map((p) => [String(p.media!.id), p.altText])),
       status: target,
@@ -289,7 +296,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   };
 
   const dirty = !empty || scheduling || askSupport || showCount || commentsMode !== "everyone" ||
-    audience !== (membersOnly ? "members" : "public") || minTierId !== null;
+    audience !== (membersOnly ? "members" : "public") || minTierId !== null || Boolean(publicPreview.trim());
   const cancel = () => {
     if (saving || confirmDiscard) return;
     if (dialog && dirty) {
@@ -332,6 +339,37 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             ? "mt-4 block h-[clamp(9rem,30dvh,20rem)] w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-relaxed text-inherit outline-none placeholder:text-ink-3 focus-visible:ring-1 focus-visible:ring-zinc-200 focus-visible:ring-offset-4 dark:placeholder:text-zinc-400 dark:focus-visible:ring-zinc-600 dark:focus-visible:ring-offset-zinc-900 sm:h-44"
             : `${inputClass} mt-1.5 resize-y`}
         />
+        {audience === "members" && (
+          <div className="mt-3 border-t border-dashline pt-3 dark:border-zinc-700">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={`${captionId}-preview`} className="text-[13px] font-medium">
+                Public preview <span className="font-normal text-ink-3 dark:text-zinc-400">(optional)</span>
+              </label>
+              <span className="font-mono text-[11px] text-ink-3 dark:text-zinc-400">{publicPreview.length}/160</span>
+            </div>
+            <textarea
+              id={`${captionId}-preview`}
+              rows={2}
+              value={publicPreview}
+              maxLength={160}
+              onChange={(event) => setPublicPreview(event.target.value)}
+              placeholder="What will members discover?"
+              aria-describedby={`${captionId}-visibility`}
+              className={`${inputClass} mt-1.5 resize-y`}
+            />
+            <p id={`${captionId}-visibility`} className="mt-1 text-[12px] text-ink-3 dark:text-zinc-400">
+              Everyone can read this preview. Your post text stays private.
+            </p>
+            {membershipsLive === false && (
+              <p className="mt-2 text-[13px] text-amber-900 dark:text-amber-200">
+                Visitors can’t join yet.{" "}
+                <Link to={EARNINGS_ROUTE} target="_blank" rel="noopener" className="font-semibold underline underline-offset-2">
+                  Set up payments
+                </Link>
+              </p>
+            )}
+          </div>
+        )}
         {photos.length > 0 ? (
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <Btn variant="brand" size="sm" onClick={writeCaption} loading={writing} disabled={aiOff || Boolean(problem) || preparing}>
@@ -991,12 +1029,12 @@ function WhoSeesIt({
         {audience === "public"
           ? "Everyone who visits your page can see it."
           : tier
-            ? `Members of ${tier.name} (${moneyPer(tier.price_cents, tier.currency, tier.interval)}) and pricier tiers see it in full. Everyone else sees a blurred preview and how to join. Members get an email when it's posted.`
-            : "Every member sees it in full. Everyone else sees a blurred preview and how to join. Members get an email when it's posted."}
+            ? `Members of ${tier.name} (${moneyPer(tier.price_cents, tier.currency, tier.interval)}) and higher tiers see the full post. Members get an email when it's posted.`
+            : "Every member sees the full post. Members get an email when it's posted."}
       </p>
       {tiers !== null && active.length === 0 && (
         <p className="mt-1.5 text-[12.5px] text-ink-3 dark:text-zinc-400">
-          No tiers yet — people can still join by making their support monthly.{" "}
+          No tiers yet. Monthly support counts as membership.{" "}
           <Link
             target={dialog ? "_blank" : undefined}
             rel="noopener"
