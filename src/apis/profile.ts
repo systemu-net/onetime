@@ -76,9 +76,10 @@ export const checkHandle = async (token: string, handle: string): Promise<Handle
 // your page" box, the register page). Sent without a token or cookies on
 // purpose, so it answers as it would for any visitor. Throws "throttled" when
 // the server asks to wait a minute.
-export const checkHandleAvailability = async (handle: string): Promise<HandleCheck> => {
+export const checkHandleAvailability = async (handle: string, signal?: AbortSignal): Promise<HandleCheck> => {
   const res = await fetch(`${API_URL}/api/v1/handles/check?handle=${encodeURIComponent(handle)}`, {
     credentials: "omit",
+    signal,
   });
   if (res.status === 429) throw new Error("throttled");
   if (!res.ok) throw new Error("Failed to check handle");

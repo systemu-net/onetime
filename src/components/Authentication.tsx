@@ -66,21 +66,24 @@ const Authentication = ({ pageType = LOGIN, claimHandle = null }: Authentication
   const { search } = useLocation();
   const brandRequest = new URLSearchParams(search).get("brand_claim") === "1";
   const requested = pageType === REGISTER && !brandRequest ? claimHandle : null;
-  const [unavailable, setUnavailable] = useState<HandleCheck | null>(null);
+  const [checked, setChecked] = useState<{ handle: string; result: HandleCheck | null } | null>(null);
 
   // Old or shared registration links can point to a now-protected name.
   useEffect(() => {
-    setUnavailable(null);
+    setChecked(null);
     if (!requested) return;
     let current = true;
-    checkHandleAvailability(requested)
+    checkHandleAvailability(requested, AbortSignal.timeout(8000))
+      .catch(() => null) // Signup still validates on the server if the lookup fails.
       .then((result) => {
-        if (current && !result.available) setUnavailable(result);
-      })
-      .catch(() => { /* Registration checks availability again. */ });
+        if (current) setChecked({ handle: requested, result });
+      });
     return () => { current = false; };
   }, [requested]);
 
+  const result = checked?.handle === requested ? checked.result : null;
+  const checking = !!requested && checked?.handle !== requested;
+  const unavailable = result && !result.available ? result : null;
   const protectedBrand = unavailable?.reason === "protected" ? unavailable : null;
   const forBrand = brandRequest || !!protectedBrand;
   const brand = brandRequest ? claimedHandle(search) : protectedBrand?.brand_handle ?? requested;
@@ -88,10 +91,10 @@ const Authentication = ({ pageType = LOGIN, claimHandle = null }: Authentication
   const destination = forBrand ? brandClaimsPath(brand) : DASHBOARD_ROUTE;
 
   useEffect(() => {
-    if (cookies.token) {
+    if (cookies.token && !checking) {
       navigate(destination, { replace: true });
     }
-  }, [cookies.token, navigate, destination]);
+  }, [cookies.token, checking, navigate, destination]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

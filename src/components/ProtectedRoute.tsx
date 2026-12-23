@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 
 type ProtectedRouteProps = {
   children: JSX.Element;
+  loginPath?: string;
   // Restrict to specific roles. OMIT to allow any authenticated user — the default for a
   // user's own pages, since every account is a `member` by default. Reserve an explicit
   // list (e.g. ["admin"]) for a genuinely admin-only surface.
@@ -31,6 +32,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   allowedRoles,
   allowFans = false,
+  loginPath = LOGIN_ROUTE,
 }) => {
   const [cookies, setCookie, removeCookie] = useCookies(['token', 'email', 'plan']);
   const [user, setUser] = useState<UserInfo | null>(null); // Explicitly allow null for initial state
@@ -38,17 +40,24 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const navigate = useNavigate();
 
   useEffect(() => {
+    let current = true;
+    const signIn = () => {
+      if (!current) return;
+      if (cookies.token) removeCookie('token', { path: '/' });
+      navigate(loginPath, { replace: true });
+    };
     const fetchUser = async () => {
       try {
         const [response, error] = await getCurrentUserApi(cookies.token);
+        if (!current) return;
 
         if (error) {
           console.error('Error fetching user:', error);
-          removeCookie('token');
-          navigate(LOGIN_ROUTE); // Redirect to login if there's an error
+          signIn();
         } else if (response) {
           // @ts-expect-error: response might not have a json method
           const data = await response.json();
+          if (!current) return;
           if (data.user?.onboarding === 'fan' && !allowFans) {
             navigate(FAN_HOME_ROUTE, { replace: true });
             return;
@@ -59,24 +68,23 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
           setCookie('plan', data.user.plan);
         } else {
           console.error('Unexpected response structure');
-          removeCookie('token');
-          navigate(LOGIN_ROUTE);
+          signIn();
         }
       } catch (error) {
         console.error('Fetch error:', error);
-        removeCookie('token');
-        navigate(LOGIN_ROUTE);
+        signIn();
       } finally {
-        setLoading(false);
+        if (current) setLoading(false);
       }
     };
 
     if (!cookies.token) {
-      navigate(LOGIN_ROUTE);
+      signIn();
     } else {
       fetchUser();
     }
-  }, [cookies.token, navigate, removeCookie, setCookie, allowFans]);
+    return () => { current = false; };
+  }, [cookies.token, navigate, removeCookie, setCookie, allowFans, loginPath]);
 
   if (loading) {
     return ''; // Loading state while fetching user info

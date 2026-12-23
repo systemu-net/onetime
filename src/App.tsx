@@ -1,4 +1,3 @@
-import { useCookies } from "react-cookie";
 import { Navigate, Route, BrowserRouter as Router, Routes, useLocation } from "react-router-dom";
 import { claimedHandle } from "./utils/handles";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -112,10 +111,9 @@ function MovedTo({ pathname }: { pathname: string }) {
 
 // Keep the requested brand through sign-in without accepting arbitrary redirect URLs.
 function BrandClaimsRoute() {
-  const [cookies] = useCookies(["token"]);
   const { search } = useLocation();
-  if (!cookies.token) return <Navigate to={brandAuthPath(LOGIN_ROUTE, claimedHandle(search))} replace />;
-  return <ProtectedRoute><BrandClaimsPage /></ProtectedRoute>;
+  const loginPath = brandAuthPath(LOGIN_ROUTE, claimedHandle(search));
+  return <ProtectedRoute loginPath={loginPath}><BrandClaimsPage /></ProtectedRoute>;
 }
 
 export const App = () => {
