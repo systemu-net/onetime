@@ -42,6 +42,7 @@ import IdentityBadge from "./IdentityBadge";
 import OutboundLink from "./OutboundLink";
 import type { PageTab } from "./pageSections";
 import ProfileCover from "./ProfileCover";
+import ProfilePhotoViewer from "./ProfilePhotoViewer";
 import ProfileDivider from "./ProfileDivider";
 import { SOCIAL_PLATFORM_MAP, SOCIAL_PLATFORMS, socialHref } from "./socialPlatforms";
 import SupportBar from "./SupportBar";
@@ -90,6 +91,8 @@ function hashSection(): PageSection | null {
 
 export default function PublicProfile({
   profile,
+  token,
+  preview = false,
   promptVerify = false,
   posts,
   shop,
@@ -113,6 +116,8 @@ export default function PublicProfile({
   onFollowersClick,
 }: {
   profile: ProfileView;
+  token?: string;
+  preview?: boolean;
   /** "Get verified" beside the name, for the owner. */
   promptVerify?: boolean;
   /** The Posts tab: the grid. */
@@ -150,6 +155,7 @@ export default function PublicProfile({
 }) {
   const [copied, setCopied] = useState(false);
   const [qrOk, setQrOk] = useState(true);
+  const [viewPhotos, setViewPhotos] = useState(false);
   const sideRef = useRef<HTMLElement>(null);
   const desktop = useMediaQuery(TWO_COLUMNS);
   // On profiles with a gallery the header opens support in a sheet. Other
@@ -304,14 +310,27 @@ export default function PublicProfile({
 
       <div className="tlp-hero-body">
         <div className="tlp-avatar-ring tlp-hero-avatar">
-          <div className="tlp-avatar-gap">
-            {profile.avatar_url ? (
+          {profile.avatar_url ? (
+            <button type="button" className="tlp-avatar-gap" aria-label="View profile photos" aria-haspopup="dialog" onClick={() => setViewPhotos(true)}>
               <img className="tlp-avatar-img" src={profile.avatar_url} alt={name} />
-            ) : (
+            </button>
+          ) : (
+            <div className="tlp-avatar-gap">
               <span className="tlp-avatar-mono">{initials(name)}</span>
-            )}
-          </div>
+            </div>
+          )}
           {edit?.avatar}
+          {viewPhotos && profile.avatar_url && (
+            <ProfilePhotoViewer
+              name={name}
+              handle={profile.handle}
+              avatar={profile.avatar_url}
+              token={token}
+              owner={Boolean(edit)}
+              preview={preview}
+              onClose={() => setViewPhotos(false)}
+            />
+          )}
         </div>
 
         <div className="tlp-actions">
