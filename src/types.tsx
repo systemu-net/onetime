@@ -83,6 +83,7 @@ export type Profile = {
     website: string | null;
     accent: Accent;
     verified: boolean;
+    official_organization?: string | null;
     socials: ProfileSocials;
     social_order?: string[];
     avatar_url: string | null;
@@ -152,6 +153,8 @@ export type HandleCheck = {
     handle: string;
     available: boolean;
     reason: string | null;
+    brand_handle?: string;
+    brand_name?: string;
 };
 
 export type QrCode = {

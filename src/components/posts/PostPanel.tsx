@@ -10,12 +10,13 @@ import FollowButton, { type FollowControl } from "@/components/social/FollowButt
 import { plural } from "@/components/social/time";
 import { toast } from "@/components/social/toast";
 import { usePostEngagement } from "@/components/social/usePostEngagement";
+import IdentityBadge from "@/components/profile/IdentityBadge";
 import SupportSheet from "@/components/profile/SupportSheet";
 import type { FullPost } from "@/types/posts";
 import type { SupportCardInfo } from "@/types/support";
 import { moneyPer } from "@/utils/money";
 import ReportDialog from "@/components/fans/ReportDialog";
-import { BadgeCheck, Bookmark, Crown, EyeOff, Flag, Heart, Lock, MessageCircle, QrCode, Send } from "lucide-react";
+import { Bookmark, Crown, EyeOff, Flag, Heart, Lock, MessageCircle, QrCode, Send } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import Caption from "./Caption";
@@ -229,7 +230,12 @@ export default function PostPanel({
   const name = (
     <b>
       {post.author.display_name}{" "}
-      {post.author.verified && <BadgeCheck size={14} style={{ display: "inline", verticalAlign: "-2px", color: "var(--violet-500)" }} aria-label="Verified" />}
+      <IdentityBadge
+        verified={post.author.verified}
+        officialOrganization={post.author.official_organization}
+        size={14}
+        className="inline align-[-2px]"
+      />
     </b>
   );
 

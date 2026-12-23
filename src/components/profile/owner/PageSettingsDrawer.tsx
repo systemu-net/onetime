@@ -4,7 +4,8 @@
 import { updateProfile } from "@/apis/profile";
 import { cx } from "@/components/copilot/classes";
 import { Drawer } from "@/components/copilot/ui";
-import { BILLING_ROUTE, EARNINGS_ROUTE, MEMBERS_ROUTE } from "@/routes";
+import IdentityBadge from "@/components/profile/IdentityBadge";
+import { BILLING_ROUTE, EARNINGS_ROUTE, MEMBERS_ROUTE, PLANS_ROUTE } from "@/routes";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -24,6 +25,7 @@ export default function PageSettingsDrawer({
   onReviewHeld: () => void;
 }) {
   const { token, payload, save, patchPayload, refreshPublic } = useOwnerPage();
+  const organization = payload.official_organization?.trim();
 
   const [savingVisibility, setSavingVisibility] = useState(false);
   const isPublic = payload.is_public !== false;
@@ -64,6 +66,23 @@ export default function PageSettingsDrawer({
           Page address
         </h3>
         <HandleEditor open={open} onSaved={onClose} />
+      </section>
+
+      <section aria-labelledby="settings-badge" className="mt-7">
+        <h3 id="settings-badge" className="flex items-center gap-1.5 text-[13.5px] font-semibold">
+          Profile badge
+          <IdentityBadge verified={payload.verified} officialOrganization={organization} />
+        </h3>
+        <p className="mt-1 break-words text-[12.5px] text-ink-3 dark:text-zinc-400">
+          {organization
+            ? `The gold Verified organization badge marks this as the official page for ${organization}. No paid plan is required.`
+            : "Blue Premium badges show a paid plan, not proof of identity. Gold Verified organization badges require an approved brand claim."}
+        </p>
+        {!organization && !payload.verified && (
+          <Link to={PLANS_ROUTE} className="text-[13px] font-medium underline">
+            Get Premium
+          </Link>
+        )}
       </section>
 
       <section aria-labelledby="settings-visibility" className="mt-7">

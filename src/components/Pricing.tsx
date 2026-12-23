@@ -6,7 +6,6 @@
 import { getCurrentUserApi } from "@/apis/authentication";
 import { API_URL } from "@/apis/config";
 import { Radio, RadioGroup } from "@headlessui/react";
-import { CheckBadgeIcon } from "@heroicons/react/20/solid";
 import { Check, ChevronDown, HandCoins, Link2, Minus, Sparkles, Users } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useCookies } from "react-cookie";
@@ -14,6 +13,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useNotification } from "../Notifications";
 import { BILLING_ROUTE, LOGIN_ROUTE, REGISTER_ROUTE } from "../routes";
 import { COMPARE, FAQ, PLAN_ORDER, PLANS, type Cell, type Plan, type PlanId } from "./pricing/plans";
+import IdentityBadge from "./profile/IdentityBadge";
 import "./pricing/pricing.css";
 
 type Frequency = "monthly" | "annually";
@@ -238,7 +238,7 @@ export default function Pricing({ inline }: { inline?: boolean }) {
                     </th>
                     {PLANS.map((plan) => (
                       <td key={plan.id} className={columnClass(plan, currentId, signedIn)}>
-                        <CellView value={row.values[plan.id]} verified={row.verified} />
+                        <CellView value={row.values[plan.id]} premiumBadge={row.premiumBadge} />
                       </td>
                     ))}
                   </tr>
@@ -267,7 +267,7 @@ export default function Pricing({ inline }: { inline?: boolean }) {
                       {row.label}
                       {row.hint && <span className="tp-hint">{row.hint}</span>}
                     </span>
-                    <CellView value={row.values[focusPlan]} verified={row.verified} />
+                    <CellView value={row.values[focusPlan]} premiumBadge={row.premiumBadge} />
                   </li>
                 ))}
               </ul>
@@ -299,11 +299,12 @@ function columnClass(plan: Plan, currentId: string, signedIn: boolean) {
   return plan.popular ? "tp-col tp-col--popular" : "tp-col";
 }
 
-function CellView({ value, verified }: { value: Cell; verified?: boolean }) {
+function CellView({ value, premiumBadge }: { value: Cell; premiumBadge?: boolean }) {
   if (value === true) {
-    return verified ? (
-      <span className="tp-verified" role="img" aria-label="Included">
-        <CheckBadgeIcon aria-hidden="true" />
+    return premiumBadge ? (
+      <span className="tp-premium">
+        <span className="tp-visually-hidden">Included: </span>
+        <IdentityBadge verified size={20} />
       </span>
     ) : (
       <span className="tp-yes" role="img" aria-label="Included">

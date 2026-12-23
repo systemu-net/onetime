@@ -327,8 +327,8 @@ function PlanCard({ status, token, onCancel }: { status: BillingStatus; token: s
       )}
       {free && (
         <p className="mt-4 text-[13.5px] text-ink-3 dark:text-zinc-400">
-          Free covers 50 links and QR codes a month. Paid plans add more links, AI copy, the verified badge and lower
-          fees on supporter payments.
+          Free covers 50 links and QR codes a month. Paid plans add more links, AI copy, a blue Premium badge and lower
+          fees on supporter payments. The badge doesn't verify your identity.
         </p>
       )}
       {failed && <p className={cx("mt-3 text-[13px] text-coral-d dark:text-coral")}>{failed}</p>}

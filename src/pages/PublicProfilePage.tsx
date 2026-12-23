@@ -390,6 +390,7 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
                 name: data.display_name?.trim() || data.handle,
                 avatarUrl: data.avatar_url,
                 verified: Boolean(data.verified),
+                officialOrganization: data.official_organization,
               }}
             />
           ) : undefined

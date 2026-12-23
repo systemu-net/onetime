@@ -6,11 +6,12 @@ import { blockCommenter } from "@/apis/social";
 import { cx } from "@/components/copilot/classes";
 import ReportDialog from "@/components/fans/ReportDialog";
 import RichText from "@/components/posts/richText";
+import IdentityBadge from "@/components/profile/IdentityBadge";
 import { LetterAvatar } from "@/components/support/comments";
 import type { PostComment } from "@/types/social";
 import { fullDate } from "@/utils/timeAgo";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { BadgeCheck, Flag, MoreHorizontal, ShieldOff, Trash2 } from "lucide-react";
+import { Flag, MoreHorizontal, ShieldOff, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import ConfirmDialog from "../ConfirmDialog";
@@ -258,7 +259,12 @@ function CommentBody({
       <div className="tlp-comment-main">
         <p className="tlp-comment-text">
           {name}
-          {author.verified && <BadgeCheck size={13} className="tlp-comment-tick" aria-label="Verified" />}
+          <IdentityBadge
+            verified={author.verified}
+            officialOrganization={author.official_organization}
+            size={13}
+            className="tlp-comment-tick"
+          />
           {author.creator && <span className="tlp-comment-badge">Creator</span>} <RichText text={comment.body} />
         </p>
         <div className="tlp-comment-meta">

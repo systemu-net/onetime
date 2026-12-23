@@ -3,12 +3,14 @@
 import { Eye, EyeOff } from "lucide-react";
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { useCookies } from "react-cookie";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { googleAuthApi, loginApi, registerApi } from "../apis/authentication";
 import { checkHandleAvailability } from "../apis/profile";
 import { useGoogleSignIn } from "../hooks/useGoogleSignIn";
 import { buttonClass, cx, inputClass } from "./copilot/classes";
 import {
+  brandAuthPath,
+  brandClaimsPath,
   DASHBOARD_ROUTE,
   FORGOT_PASSWORD_ROUTE,
   LOGIN_ROUTE,
@@ -17,6 +19,8 @@ import {
   TERMS_ROUTE,
   USER_POLICY_ROUTE,
 } from "../routes";
+import type { HandleCheck } from "../types";
+import { claimedHandle } from "../utils/handles";
 import { signupSourceForRequest } from "../utils/signupSource";
 import { validateEmail, validatePassword } from "../utils/validations";
 
@@ -59,15 +63,38 @@ export type PageType = typeof LOGIN | typeof REGISTER;
 const Authentication = ({ pageType = LOGIN, claimHandle = null }: AuthenticationProps) => {
   const [cookies, setCookie] = useCookies(["token"]);
   const navigate = useNavigate();
-  // The server keeps it if it's still free and otherwise gives the usual
-  // address; a claim never stops a sign-up.
-  const claim = pageType === REGISTER ? claimHandle : null;
+  const { search } = useLocation();
+  const brandRequest = new URLSearchParams(search).get("brand_claim") === "1";
+  const requested = pageType === REGISTER && !brandRequest ? claimHandle : null;
+  const [checked, setChecked] = useState<{ handle: string; result: HandleCheck | null } | null>(null);
+
+  // Old or shared registration links can point to a now-protected name.
+  useEffect(() => {
+    setChecked(null);
+    if (!requested) return;
+    let current = true;
+    checkHandleAvailability(requested, AbortSignal.timeout(8000))
+      .catch(() => null) // Signup still validates on the server if the lookup fails.
+      .then((result) => {
+        if (current) setChecked({ handle: requested, result });
+      });
+    return () => { current = false; };
+  }, [requested]);
+
+  const result = checked?.handle === requested ? checked.result : null;
+  const checking = !!requested && checked?.handle !== requested;
+  const unavailable = result && !result.available ? result : null;
+  const protectedBrand = unavailable?.reason === "protected" ? unavailable : null;
+  const forBrand = brandRequest || !!protectedBrand;
+  const brand = brandRequest ? claimedHandle(search) : protectedBrand?.brand_handle ?? requested;
+  const claim = forBrand ? null : requested;
+  const destination = forBrand ? brandClaimsPath(brand) : DASHBOARD_ROUTE;
 
   useEffect(() => {
-    if (cookies.token) {
-      navigate(DASHBOARD_ROUTE, { replace: true });
+    if (cookies.token && !checking) {
+      navigate(destination, { replace: true });
     }
-  }, [cookies.token, navigate]);
+  }, [cookies.token, checking, navigate, destination]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -195,7 +222,13 @@ const Authentication = ({ pageType = LOGIN, claimHandle = null }: Authentication
       <p className="mt-2 text-[14.5px] leading-relaxed text-ink-3 dark:text-zinc-400">
         {isLogin ? "Good to see you again." : "Free to start. Your page is ready the moment you sign up."}
       </p>
-      {claim && <ClaimingNote handle={claim} />}
+      {forBrand ? (
+        <p role="status" className="mt-3 break-words rounded-xl bg-sun-2/70 px-3.5 py-2.5 text-[13px] leading-relaxed text-ink-2 dark:bg-sun-d/20 dark:text-zinc-200">
+          {brand && <strong>@{brand} is protected{protectedBrand?.brand_name && ` for ${protectedBrand.brand_name}`}. </strong>}
+          {isLogin ? "Sign in to continue to brand claims." : "Your page starts with another handle. You can request the brand handle after sign-up."}{" "}
+          You need a verified email on the brand&apos;s approved domain, access to its DNS and manual approval.
+        </p>
+      ) : claim && <ClaimingNote handle={claim} gone={!!unavailable} />}
 
       <form onSubmit={handleSubmit} className="mt-7 space-y-4">
         <div>
@@ -322,14 +355,14 @@ const Authentication = ({ pageType = LOGIN, claimHandle = null }: Authentication
         {isLogin ? (
           <>
             New to thin.ly?{" "}
-            <Link to={REGISTER_ROUTE} className={textLink}>
+            <Link to={forBrand ? brandAuthPath(REGISTER_ROUTE, brand) : REGISTER_ROUTE} className={textLink}>
               Make your page
             </Link>
           </>
         ) : (
           <>
             Already have an account?{" "}
-            <Link to={LOGIN_ROUTE} className={textLink}>
+            <Link to={forBrand ? brandAuthPath(LOGIN_ROUTE, brand) : LOGIN_ROUTE} className={textLink}>
               Sign in
             </Link>
           </>
@@ -339,27 +372,7 @@ const Authentication = ({ pageType = LOGIN, claimHandle = null }: Authentication
   );
 };
 
-/**
- * "Claiming thin.ly/@mira" above the sign-up form. Asked once more here, for
- * a link that waited or was shared: if the name has gone, say so plainly.
- * Signing up still works, with another address they can change later.
- */
-const ClaimingNote = ({ handle }: { handle: string }) => {
-  const [gone, setGone] = useState(false);
-
-  useEffect(() => {
-    let current = true;
-    setGone(false);
-    checkHandleAvailability(handle)
-      .then((result) => current && setGone(!result.available))
-      .catch(() => {
-        // Couldn't ask: the claim stands, and sign-up checks it again anyway.
-      });
-    return () => {
-      current = false;
-    };
-  }, [handle]);
-
+const ClaimingNote = ({ handle, gone }: { handle: string; gone: boolean }) => {
   if (gone) {
     return (
       <p className="mt-3 rounded-xl bg-sun-2/70 px-3.5 py-2.5 text-[13px] leading-relaxed text-ink-2 dark:bg-sun-d/20 dark:text-zinc-200">

@@ -92,7 +92,7 @@ export const PLANS: Plan[] = [
   },
 ];
 
-export type CompareRow = { label: string; hint?: string; verified?: boolean; values: Record<PlanId, Cell> };
+export type CompareRow = { label: string; hint?: string; premiumBadge?: boolean; values: Record<PlanId, Cell> };
 export type CompareGroup = { group: string; rows: CompareRow[] };
 
 const all = (value: Cell): Record<PlanId, Cell> => ({ free: value, creator: value, influencer: value, business: value });
@@ -112,7 +112,12 @@ export const COMPARE: CompareGroup[] = [
         label: "Scheduled posts",
         values: { free: "10 at a time", creator: "Unlimited", influencer: "Unlimited", business: "Unlimited" },
       },
-      { label: "Verified checkmark", verified: true, values: paid },
+      {
+        label: "Blue Premium badge",
+        hint: "Shows a paid plan, not identity verification. The gold Verified organization badge is not for sale.",
+        premiumBadge: true,
+        values: paid,
+      },
     ],
   },
   {

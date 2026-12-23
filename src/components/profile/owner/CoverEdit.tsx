@@ -18,7 +18,7 @@ type Drag = { pointer: number; x: number; y: number; start: CoverPosition; frame
 
 const NOTES = {
   held: "Your cover photo is waiting for a review. Visitors will see it once it's cleared.",
-  removed: "That cover photo can't be shown on thin.ly. Choose another one.",
+  removed: "That cover photo can't be shown on thin.ly.",
   processing: "Your cover photo is still getting ready.",
 } as const;
 
@@ -60,7 +60,7 @@ export default function CoverEdit() {
 
   const upload = async (file: File | undefined) => {
     if (input.current) input.current.value = "";
-    if (!file) return;
+    if (!uploadsEnabled || !file) return;
     setPreview(URL.createObjectURL(file));
     setBusy({ label: "Uploading", progress: 0 });
     try {
@@ -222,6 +222,7 @@ export default function CoverEdit() {
           {note && (
             <p className="tlp-banner-note" data-owner>
               {note}
+              {status === "removed" && uploadsEnabled && " Choose another one."}
             </p>
           )}
           <div className="tlp-banner-tools" data-owner>

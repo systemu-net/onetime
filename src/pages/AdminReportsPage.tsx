@@ -4,10 +4,11 @@ import { ExternalLink, ShieldAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { FanApiError, fetchAdminReports, REPORT_REASONS, resolveReport, type AdminReport } from "@/apis/fans";
 import { decideHeldPhoto, fetchHeldPhotos, PostApiError, type HeldPhoto } from "@/apis/posts";
-import { Btn, ErrorNote, Pill, Skeleton } from "@/components/copilot/ui";
+import { Btn, BtnLink, ErrorNote, Pill, Skeleton } from "@/components/copilot/ui";
 import { cx, inputClass } from "@/components/copilot/classes";
 import { useFanSession } from "@/components/fans/useFanSession";
 import MainLayout from "@/components/layouts/MainLayout";
+import { ADMIN_BRAND_CLAIMS_ROUTE } from "@/routes";
 
 const TABS: { key: AdminReport["status"]; label: string }[] = [
   { key: "open", label: "Open" },
@@ -55,7 +56,10 @@ export default function AdminReportsPage() {
     <MainLayout>
       <div className="tly-ui mx-auto max-w-4xl space-y-6 px-4 py-8 font-sans text-ink sm:px-6 dark:text-zinc-100">
         <header>
-          <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">Reports</h1>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">Reports</h1>
+            <BtnLink to={ADMIN_BRAND_CLAIMS_ROUTE} variant="soft" size="sm">Review brand claims</BtnLink>
+          </div>
           <p className="mt-1 text-[14px] text-ink-3 dark:text-zinc-400">
             {open === 0 ? "Nothing waiting." : `${open} waiting for a person.`} Child-safety, self-harm and violence reports are emailed to
             admins as they arrive.

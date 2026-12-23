@@ -1,3 +1,5 @@
+import { claimSearch } from "./utils/handles";
+
 export const FEATURES_ROUTE = "/features";
 export const RESOURCES_ROUTE = "/resources";
 export const ABOUT_ROUTE = "/about";
@@ -15,6 +17,10 @@ export const LANDING_ROUTE = "/branding";
 export const HOME_ROUTE = "/home";
 export const CREATE_PAGES_ROUTE = "/pages/create";
 export const PROFILE_ROUTE = "/settings/profile";
+export const BRAND_CLAIMS_ROUTE = "/settings/brand-claims";
+export const brandClaimsPath = (handle: string | null) => BRAND_CLAIMS_ROUTE + (handle ? claimSearch(handle) : "");
+export const brandAuthPath = (route: typeof LOGIN_ROUTE | typeof REGISTER_ROUTE, handle: string | null) =>
+  `${route}?${handle ? `handle=${encodeURIComponent(handle)}&` : ""}brand_claim=1`;
 
 // Public @handle profile (serves both the public view and, for the owner,
 // the editor — see PublicProfilePage). React Router v6 can't put a static
@@ -85,6 +91,7 @@ export const FAN_HOME_ROUTE = "/following";
 export const SIGN_IN_LINK_ROUTE = "/sign-in/link";
 // thin.ly staff: reports about pages.
 export const ADMIN_REPORTS_ROUTE = "/admin/reports";
+export const ADMIN_BRAND_CLAIMS_ROUTE = "/admin/brand-claims";
 // Page speed from real visits to creator pages (CREATOR_PAGES.md §12).
 export const ADMIN_PAGE_SPEED_ROUTE = "/admin/page-speed";
 

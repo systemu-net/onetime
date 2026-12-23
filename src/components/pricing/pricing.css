@@ -397,10 +397,9 @@
 .tp-table thead .tp-col--current { box-shadow: inset 0 3px 0 #10b981; }
 .tp-hint { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--tp-ink-3); }
 .tp-cell { display: inline; font-weight: 650; color: var(--tp-ink); }
-.tp-yes, .tp-no, .tp-verified { display: inline-flex; vertical-align: middle; }
+.tp-yes, .tp-no, .tp-premium { display: inline-flex; vertical-align: middle; }
 .tp-yes svg { width: 18px; height: 18px; color: #e8467c; stroke-width: 2.6; }
 .tp-no svg { width: 16px; height: 16px; color: var(--tp-ink-3); opacity: 0.5; }
-.tp-verified svg { width: 20px; height: 20px; color: #1d9bf0; }
 .tp-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Narrow: pick a plan, see its column. */

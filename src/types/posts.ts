@@ -94,6 +94,7 @@ export type FullPost = {
     display_name: string;
     avatar_url: string | null;
     verified: boolean;
+    official_organization?: string | null;
     /** Phase 6, asked for away from their page (a #tag's): what supporting
      * them takes, or null when they aren't taking support. */
     support?: import("./support").SupportCardInfo | null;
