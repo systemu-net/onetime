@@ -46,8 +46,6 @@ type Props = {
   authorOf?: (code: string) => string | undefined;
   /** Following each post's creator, when the posts are by several; otherwise `follow`. */
   followFor?: (post: FullPost) => FollowControl | undefined;
-  /** Link each creator's name to their page (posts by several creators). */
-  linkAuthors?: boolean;
   /** Each post as it's shown: a #tag's page loads more as the end nears. */
   onShow?: (code: string) => void;
   token?: string;
@@ -82,7 +80,6 @@ export default function PostViewer({
   sequence,
   authorOf,
   followFor,
-  linkAuthors = false,
   onShow,
   token,
   support = null,
@@ -185,6 +182,8 @@ export default function PostViewer({
   }, [older, load]);
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Dialogs such as the profile photo viewer portal outside this element.
+    if (!event.currentTarget.contains(event.target as Node)) return;
     if (supporting) {
       if (event.key === "Escape") setSupporting(null);
       return;
@@ -224,7 +223,6 @@ export default function PostViewer({
       requireAccount={requireAccount}
       follow={followFor ? followFor(item) : follow}
       focusComment={item.code === code ? focusComment : null}
-      authorHref={linkAuthors ? `/@${handleOf(item.code)}` : undefined}
       onReviewHeld={onReviewHeld}
     />
   );

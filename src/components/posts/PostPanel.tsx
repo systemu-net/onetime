@@ -11,7 +11,10 @@ import { plural } from "@/components/social/time";
 import { toast } from "@/components/social/toast";
 import { usePostEngagement } from "@/components/social/usePostEngagement";
 import IdentityBadge from "@/components/profile/IdentityBadge";
+import { useOptionalOwnerPage } from "@/components/profile/owner/ownerContext";
+import ProfilePhotoViewer from "@/components/profile/ProfilePhotoViewer";
 import SupportSheet from "@/components/profile/SupportSheet";
+import { profilePath } from "@/routes";
 import type { FullPost } from "@/types/posts";
 import type { SupportCardInfo } from "@/types/support";
 import PostUnlock from "./PostUnlock";
@@ -57,7 +60,6 @@ export default function PostPanel({
   requireAccount,
   follow,
   focusComment,
-  authorHref,
   onReviewHeld,
 }: {
   post: FullPost;
@@ -75,12 +77,12 @@ export default function PostPanel({
   requireAccount: RequireAccount;
   follow?: FollowControl;
   focusComment?: number | null;
-  /** Link the name to the creator's page (the feed). */
-  authorHref?: string;
   /** The owner: open what their hidden words held on this post. */
   onReviewHeld?: (code: string) => void;
 }) {
   const [qr, setQr] = useState(false);
+  const [viewPhotos, setViewPhotos] = useState(false);
+  const preview = useOptionalOwnerPage()?.preview ?? false;
   const [reporting, setReporting] = useState(false);
   const [sheet, setSheet] = useState(Boolean(focusComment) && !inline);
   const [focusKey, setFocusKey] = useState(0);
@@ -149,17 +151,7 @@ export default function PostPanel({
   const singleColumn = post.locked || post.photos.length === 0;
   const video = !post.locked && post.photos[0]?.video_url ? post.photos[0] : null;
   const commentsOn = open && rule !== null && rule !== "off";
-  const name = (
-    <b>
-      {post.author.display_name}{" "}
-      <IdentityBadge
-        verified={post.author.verified}
-        officialOrganization={post.author.official_organization}
-        size={14}
-        className="inline align-[-2px]"
-      />
-    </b>
-  );
+  const { author } = post;
 
   // The owner: what their hidden words are holding on this post.
   const held =
@@ -204,19 +196,35 @@ export default function PostPanel({
       )}
       <div className="tlp-viewer-side">
         <header className="tlp-viewer-head">
-          <span className="tlp-viewer-avatar">
-            {post.author.avatar_url ? <img src={post.author.avatar_url} alt="" /> : initials(post.author.display_name)}
-          </span>
-          <span className="tlp-viewer-who">
-            {authorHref ? (
-              <RouterLink to={authorHref} className="tlp-viewer-who-link">
-                {name}
-              </RouterLink>
-            ) : (
-              name
-            )}
-            <span>@{post.author.handle}</span>
-          </span>
+          {author.avatar_url ? (
+            <button
+              type="button"
+              className="tlp-viewer-avatar"
+              aria-label={`View profile photos for @${author.handle}`}
+              aria-haspopup="dialog"
+              onClick={() => setViewPhotos(true)}
+            >
+              <img src={author.avatar_url} alt="" />
+            </button>
+          ) : (
+            <span className="tlp-viewer-avatar">{initials(author.display_name)}</span>
+          )}
+          <RouterLink
+            className="tlp-viewer-who"
+            to={profilePath(author.handle) + (preview ? "?view=public" : "")}
+            state={{ fromPost: true }}
+          >
+            <b>
+              {author.display_name}{" "}
+              <IdentityBadge
+                verified={author.verified}
+                officialOrganization={author.official_organization}
+                size={14}
+                className="inline align-[-2px]"
+              />
+            </b>
+            <span>@{author.handle}</span>
+          </RouterLink>
           {follow && !ownerView && (
             <span className="tlp-viewer-follow">
               <FollowButton variant="link" following={follow.following} onToggle={follow.toggle} />
@@ -320,6 +328,17 @@ export default function PostPanel({
         </footer>
       </div>
 
+      {viewPhotos && author.avatar_url && (
+        <ProfilePhotoViewer
+          name={author.display_name}
+          handle={author.handle}
+          avatar={author.avatar_url}
+          token={token}
+          owner={ownerView && !preview}
+          preview={preview}
+          onClose={() => setViewPhotos(false)}
+        />
+      )}
       {reporting && (
         <ReportDialog open onClose={() => setReporting(false)} handle={handle} postCode={post.code} token={token} layer="z-[100]" />
       )}
