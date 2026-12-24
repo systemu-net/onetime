@@ -9,6 +9,7 @@ export type User = {
     /** Creator pages, phase 2: posts are switched on per creator first. */
     posts_enabled?: boolean;
     photo_uploads_enabled?: boolean;
+    video_uploads_enabled?: boolean;
     /** Phase 3: memberships, switched on the same way. */
     members_enabled?: boolean;
     /** Landing pages aren't sold any more; the menu shows them only to accounts that have one. */
@@ -132,6 +133,7 @@ export type Profile = {
     // owner-only: which photo is the cover, and whether visitors see it yet
     cover_media_id?: number | null;
     photo_uploads_enabled?: boolean;
+    video_uploads_enabled?: boolean;
     cover_photo_status?: import('./types/posts').CoverPhotoStatus | null;
 };
 

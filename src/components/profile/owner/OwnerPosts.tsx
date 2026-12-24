@@ -268,6 +268,9 @@ function TileMenu({
         <div className="tlp-menu-stats">
           {post ? (
             <>
+              {tile.video_duration_ms && (
+                <span className="basis-full">{count(post.stats.video_plays ?? 0)} plays · {count(post.stats.video_completions ?? 0)} completions</span>
+              )}
               <span title="Views">
                 <Eye size={13} aria-hidden="true" /> {count(post.stats.views)}
               </span>

@@ -5,11 +5,11 @@
 // The highlights row (HighlightsRow, below) sits above the page's tabs, in
 // the place of the calm divider (owner, 2026-11-28), so it shows whichever
 // tab is open.
-import { fetchGridPage, fetchHighlight } from "@/apis/posts";
+import { fetchGridPage, fetchHighlight, mediaUrl } from "@/apis/posts";
 import { formatCount } from "@/components/profile/format";
 import { fullDate } from "@/utils/timeAgo";
 import type { GridPage, Highlight, PostTile } from "@/types/posts";
-import { Crown, FileText, Grid3X3, Heart, Images, List, Lock, MessageCircle, Pin } from "lucide-react";
+import { Crown, FileText, Grid3X3, Heart, Images, List, Lock, MessageCircle, Pin, Play } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import "./posts.css";
@@ -34,6 +34,7 @@ export function Tile({
   to?: string;
 }) {
   const cover = tile.cover;
+  const seconds = Math.ceil((tile.video_duration_ms ?? 0) / 1000);
   // A locked members-only tile shows its public blur, never the photo.
   const src = tile.locked ? cover?.placeholder : cover?.src ?? cover?.placeholder;
   const counts = !tile.locked && ((tile.likes_count ?? 0) > 0 || (tile.comments_count ?? 0) > 0);
@@ -49,7 +50,7 @@ export function Tile({
     >
       {cover && src && (
         <img
-          src={src}
+          src={mediaUrl(src)}
           alt={tile.locked ? "" : cover.alt}
           width={cover.width}
           height={cover.height}
@@ -57,6 +58,12 @@ export function Tile({
           decoding="async"
           style={{ backgroundImage: !tile.locked && cover.placeholder && cover.src ? `url("${cover.placeholder}")` : undefined, backgroundSize: "cover" }}
         />
+      )}
+      {seconds > 0 && (
+        <span className="tlp-video-duration">
+          <Play size={12} fill="currentColor" aria-hidden="true" />
+          {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+        </span>
       )}
       {preview && (
         <span className="tlp-tile-text" aria-hidden>

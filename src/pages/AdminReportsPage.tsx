@@ -3,7 +3,8 @@
 import { ExternalLink, Eye, RefreshCw, ShieldAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { FanApiError, fetchAdminReports, REPORT_REASONS, resolveReport, type AdminReport } from "@/apis/fans";
-import { decideHeldPhoto, fetchHeldPhotos, PostApiError, previewHeldPhoto, type HeldPhoto, type PhotoDecision } from "@/apis/posts";
+import { decideHeldPhoto, fetchHeldPhotos, mediaUrl, PostApiError, previewHeldPhoto, type HeldPhoto, type PhotoDecision } from "@/apis/posts";
+import { watchedThrough } from "@/components/posts/video";
 import { Btn, BtnLink, ErrorNote, Pill, Skeleton } from "@/components/copilot/ui";
 import { cx, inputClass } from "@/components/copilot/classes";
 import { useFanSession } from "@/components/fans/useFanSession";
@@ -108,7 +109,7 @@ export default function AdminReportsPage() {
   );
 }
 
-// Photos the moderation check held back (CREATOR_PAGES.md §9). Nobody but
+// Media the moderation check held back (CREATOR_PAGES.md §9). Nobody but
 // staff sees them, and their posts can't go out until they're allowed.
 function HeldPhotos({ token }: { token: string }) {
   const [photos, setPhotos] = useState<HeldPhoto[] | null>(null);
@@ -127,7 +128,7 @@ function HeldPhotos({ token }: { token: string }) {
         setPhotos(data.photos);
         setRemaining(data.held);
       })
-      .catch(() => { if (current) setError("Couldn't load the photo queue. Refresh to try again."); });
+      .catch(() => { if (current) setError("Couldn't load the media queue. Refresh to try again."); });
     return () => { current = false; };
   }, [token, refresh]);
 
@@ -144,21 +145,21 @@ function HeldPhotos({ token }: { token: string }) {
     setBusy(true);
     setError(null);
     try {
-      const detail = photo.manual_review ? await previewHeldPhoto(token, photo.id) : photo;
+      const detail = photo.manual_review || photo.kind === "video" ? await previewHeldPhoto(token, photo.id) : photo;
       if (detail.preview) setOpened(detail);
       else setError("Preview unavailable. Refresh the queue and try again.");
     } catch (err) {
-      setError(err instanceof PostApiError ? err.message : "Couldn't open this photo.");
+      setError(err instanceof PostApiError ? err.message : "Couldn't open this preview.");
     } finally {
       setBusy(false);
     }
   };
 
   const decide = async (photo: HeldPhoto, decision: PhotoDecision) => {
-    if (decision === "escalate" && !window.confirm("Escalate to child safety? This blocks the photo, preserves the original and alerts the on-call team.")) return;
+    if (decision === "escalate" && !window.confirm("Escalate to child safety? This blocks the upload, preserves the original and alerts the on-call team.")) return;
     const removal = photo.manual_review
-      ? "Reject and delete this photo? For child-safety concerns, cancel and escalate instead."
-      : "Reject and delete this photo?";
+      ? "Reject and delete this upload? For child-safety concerns, cancel and escalate instead."
+      : "Reject and delete this upload?";
     if (decision === "remove" && !window.confirm(removal)) return;
     setBusy(true);
     setError(null);
@@ -182,9 +183,9 @@ function HeldPhotos({ token }: { token: string }) {
     <section aria-labelledby="held-title" className="space-y-3 pt-4">
       <div className="flex items-center justify-between">
         <h2 id="held-title" className="font-display text-[22px] font-bold">
-          Photo review {photos && remaining > 0 && <Pill>{remaining} waiting</Pill>}
+          Held photos and videos {photos && remaining > 0 && <Pill>{remaining} waiting</Pill>}
         </h2>
-        <Btn variant="ghost" size="sm" onClick={reload} disabled={busy} title="Refresh photo queue" aria-label="Refresh photo queue">
+        <Btn variant="ghost" size="sm" onClick={reload} disabled={busy} title="Refresh media queue" aria-label="Refresh media queue">
           <RefreshCw size={16} aria-hidden="true" />
         </Btn>
       </div>
@@ -192,7 +193,7 @@ function HeldPhotos({ token }: { token: string }) {
       {photos === null ? (
         !error && <Skeleton className="h-28" />
       ) : photos.length === 0 ? (
-        <p className="rounded-bento border border-dashed border-dashline p-6 text-[14px] text-ink-3 dark:border-zinc-800">No photos waiting.</p>
+        <p className="rounded-bento border border-dashed border-dashline p-6 text-[14px] text-ink-3 dark:border-zinc-800">No uploads waiting.</p>
       ) : (
         <ul className="divide-y divide-dashline dark:divide-zinc-800">
           {photos.map((photo) => (
@@ -207,7 +208,7 @@ function HeldPhotos({ token }: { token: string }) {
                 {photo.held_at && <time className="text-xs text-ink-3 dark:text-zinc-400" dateTime={photo.held_at}>{new Date(photo.held_at).toLocaleString()}</time>}
                 <Btn variant="soft" size="sm" className="ml-auto" disabled={busy} aria-expanded={opened?.id === photo.id}
                   onClick={() => opened?.id === photo.id ? setOpened(null) : open(photo)}>
-                  <Eye size={15} aria-hidden="true" /> {opened?.id === photo.id ? "Hide" : "Review photo"}
+                  <Eye size={15} aria-hidden="true" /> {opened?.id === photo.id ? "Hide" : photo.kind === "video" ? "Review video" : "Review photo"}
                 </Btn>
               </div>
               {photo.labels.length > 0 && (
@@ -221,12 +222,22 @@ function HeldPhotos({ token }: { token: string }) {
               )}
               {opened?.id === photo.id && opened.preview && (
                 <>
-                  <img src={opened.preview} alt="Photo awaiting review" referrerPolicy="no-referrer" draggable={false}
-                    className="max-h-[55dvh] w-full rounded-lg bg-black/5 object-contain"
-                    onLoad={() => setLoaded(true)}
-                    onError={() => { setOpened(null); setError("Preview unavailable. Refresh the queue and try again."); }} />
+                  {opened.kind === "video" ? (
+                    <>
+                      <video key={opened.preview} src={mediaUrl(opened.preview)} controls playsInline preload="metadata"
+                        aria-label="Video awaiting review" className="max-h-[55dvh] w-full rounded-lg bg-black"
+                        onEnded={({ currentTarget }) => setLoaded(watchedThrough(currentTarget, 0.995))}
+                        onError={() => { setOpened(null); setError("Preview unavailable. Refresh the queue and try again."); }} />
+                      {!loaded && <p>Review the full video, including sound, before allowing it.</p>}
+                    </>
+                  ) : (
+                    <img src={opened.preview} alt="Photo awaiting review" referrerPolicy="no-referrer" draggable={false}
+                      className="max-h-[55dvh] w-full rounded-lg bg-black/5 object-contain"
+                      onLoad={() => setLoaded(true)}
+                      onError={() => { setOpened(null); setError("Preview unavailable. Refresh the queue and try again."); }} />
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
-                    <Btn size="sm" disabled={busy || !loaded || (opened.manual_review && !opened.review_token)} onClick={() => decide(opened, "allow")}>
+                    <Btn size="sm" disabled={busy || !loaded || ((opened.manual_review || opened.kind === "video") && !opened.review_token)} onClick={() => decide(opened, "allow")}>
                       Allow
                     </Btn>
                     <Btn size="sm" variant="soft" disabled={busy} onClick={() => decide(opened, "remove")}>Remove</Btn>

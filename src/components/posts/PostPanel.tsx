@@ -21,6 +21,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import Caption from "./Caption";
 import PhotoCarousel from "./PhotoCarousel";
+import InlineVideo from "./InlineVideo";
 import "@/components/social/social.css";
 
 function timeAgo(iso: string | null): string {
@@ -146,6 +147,7 @@ export default function PostPanel({
 
   const supporters = post.support.supporters_count;
   const singleColumn = post.locked || post.photos.length === 0;
+  const video = !post.locked && post.photos[0]?.video_url ? post.photos[0] : null;
   const commentsOn = open && rule !== null && rule !== "off";
   const name = (
     <b>
@@ -187,8 +189,12 @@ export default function PostPanel({
   return (
     <article className={`tlp-viewer-panel${singleColumn ? " tlp-viewer-panel--text" : ""}${post.locked ? " tlp-viewer-panel--locked" : ""}`} aria-label={`Post by @${handle}`}>
       {!singleColumn && (
-        <div className="tlp-viewer-media" onDoubleClick={onDoubleClick} onTouchEnd={onTouchEnd}>
-          <PhotoCarousel photos={post.photos} aspect={post.aspect} priority={priority} />
+        <div className="tlp-viewer-media" onDoubleClick={video ? undefined : onDoubleClick} onTouchEnd={video ? undefined : onTouchEnd}>
+          {video ? (
+            <InlineVideo key={video.id} video={video} handle={handle} code={post.code} token={token} />
+          ) : (
+            <PhotoCarousel photos={post.photos} aspect={post.aspect} priority={priority} />
+          )}
           {burst > 0 && (
             <span key={burst} className="tlp-heart-burst" aria-hidden>
               <Heart size={96} fill="currentColor" strokeWidth={0} />

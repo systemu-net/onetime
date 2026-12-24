@@ -102,6 +102,10 @@ function Details({
   const stats = post.stats;
   const numbers: [string, string][] = [
     ["Views", count(stats.views)],
+    ...(stats.video_plays !== undefined ? [
+      ["Video plays", count(stats.video_plays)] as [string, string],
+      ["Completions", count(stats.video_completions ?? 0)] as [string, string],
+    ] : []),
     ["Link clicks", count(stats.clicks)],
     ["Likes", count(stats.likes)],
     ["Comments", count(stats.comments)],

@@ -4,7 +4,8 @@
 //
 // The same page edits a post: /posts/:id/edit.
 import { listTiers } from "@/apis/memberships";
-import { createPost, describePhotos, getPost, PostApiError, PHOTO_ACCEPT, suggestCaption, updatePost } from "@/apis/posts";
+import { createPost, describePhotos, getPost, mediaUrl, PostApiError, PHOTO_ACCEPT, suggestCaption, updatePost } from "@/apis/posts";
+import { VIDEO_ACCEPT } from "@/components/posts/video";
 import MainLayout from "@/components/layouts/MainLayout";
 import { cx, inputClass } from "@/components/copilot/classes";
 import { Btn, ErrorNote, Modal, Pill, Surface } from "@/components/copilot/ui";
@@ -90,6 +91,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const token = (owner?.token ?? cookies.token) as string;
   const user = getCachedUser();
   const uploadsEnabled = (profile ?? user)?.photo_uploads_enabled === true;
+  const videoEnabled = (profile ?? user)?.video_uploads_enabled === true;
   const handle = profile?.handle ?? user?.handle ?? "";
   const viewportRef = useRef<HTMLDivElement>(null);
 
@@ -111,7 +113,8 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       viewport.removeEventListener("scroll", resize);
     };
   }, []);
-  const { photos, add, remove, move, setAlt, setFocal, load, discardUnposted } = usePhotoUploads(token);
+  const { photos, add, remove, move, setAlt, setFocal, load, discardUnposted } = usePhotoUploads(token, videoEnabled);
+  const video = photos[0]?.video;
 
   const [editing, setEditing] = useState<StudioPost | null>(null);
   const [loadingPost, setLoadingPost] = useState(Boolean(editingId));
@@ -185,7 +188,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   // photo that needs it. It doesn't use up the AI allowance (alt text is
   // accessibility).
   useEffect(() => {
-    if (aiOff) return;
+    if (aiOff || photos.some((p) => p.video)) return;
     if (photos.some((p) => ["uploading", "preparing"].includes(photoState(p)))) return;
     const waiting = photos.filter((p) => photoState(p) === "ready" && p.media && !p.altText && !described.current.has(p.media.id));
     if (waiting.length === 0) return;
@@ -209,11 +212,11 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const empty = photos.length === 0 && !caption.trim();
   const preparing = states.some((s) => s === "uploading" || s === "preparing");
   const problem = states.includes("failed")
-    ? "Remove the photo that couldn't be used."
+    ? `Remove the ${video ? "video" : "photo"} that couldn't be used.`
     : states.includes("held")
       ? editing && editing.status !== "draft"
-        ? "This photo needs approval before you can update the post."
-        : "Photo review pending. Save a draft and return after approval to publish."
+        ? `This ${video ? "video" : "photo"} needs approval before you can update the post.`
+        : `${video ? "Video" : "Photo"} review pending. Save a draft and return after approval to publish.`
       : null;
   const current: ComposerPhoto | undefined = photos[selected];
   const status: PostStatus = editing?.status ?? "draft";
@@ -263,7 +266,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
     setError(null);
     setShowEmptyError(empty);
     if (empty) return;
-    if (photos.some((p) => !p.media)) return setError({ message: "Your photos are still uploading." });
+    if (photos.some((p) => !p.media) || states.includes("uploading")) return setError({ message: "Your upload is still in progress." });
     const scheduledAt = target === "scheduled" ? futureInput(scheduleAt, new Date()) : null;
     if (target === "scheduled" && !scheduledAt) return setError({ message: "Choose a time at least five minutes from now." });
     const body: ComposeRequest = {
@@ -372,7 +375,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             )}
           </div>
         )}
-        {photos.length > 0 ? (
+        {photos.length > 0 ? !video && (
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <Btn variant="brand" size="sm" onClick={writeCaption} loading={writing} disabled={aiOff || Boolean(problem) || preparing}>
               {!writing && <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -401,9 +404,9 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
           >
             <Btn variant="soft" size="sm" onClick={() => fileInput.current?.click()}>
               <ImagePlus className="h-4 w-4" aria-hidden="true" />
-              Add photos
+              {videoEnabled ? "Add photos or video" : "Add photos"}
             </Btn>
-            <span className="text-[12px] text-ink-3 dark:text-zinc-400">Optional · up to {MAX_PHOTOS}</span>
+            <span className="text-[12px] text-ink-3 dark:text-zinc-400">{videoEnabled ? `Up to ${MAX_PHOTOS} photos or 1 MP4 · 90 sec, 100 MB max` : `Optional · up to ${MAX_PHOTOS}`}</span>
           </div>
         )}
         {tags.length > 0 && (
@@ -428,7 +431,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       <input
         ref={fileInput}
         type="file"
-        accept={PHOTO_ACCEPT}
+        accept={videoEnabled && photos.length === 0 ? PHOTO_ACCEPT + "," + VIDEO_ACCEPT : PHOTO_ACCEPT}
         multiple
         hidden
         disabled={!uploadsEnabled}
@@ -445,63 +448,69 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             }}
             onDrop={(e) => dragFrom === null && onDrop(e)}
           >
-            {current && <FocalStage photo={current} aspect={aspect} onFocal={(x, y) => setFocal(current.key, x, y)} />}
+            {current?.video ? (
+              <VideoStage photo={current} onRemove={() => remove(current.key)} />
+            ) : (
+              <>
+                {current && <FocalStage photo={current} aspect={aspect} onFocal={(x, y) => setFocal(current.key, x, y)} />}
 
-            <div className="mt-3 flex flex-wrap gap-2" role="list" aria-label="Photos in this post">
-              {photos.map((photo, index) => (
-                <Thumb
-                  key={photo.key}
-                  photo={photo}
-                  index={index}
-                  count={photos.length}
-                  selected={index === selected}
-                  onSelect={() => setSelected(index)}
-                  onRemove={() => remove(photo.key)}
-                  onMove={(to) => {
-                    move(index, to);
-                    setSelected(to);
-                  }}
-                  onDragStart={() => setDragFrom(index)}
-                  onDropOn={() => {
-                    if (dragFrom !== null) {
-                      move(dragFrom, index);
-                      setSelected(index);
-                    }
-                    setDragFrom(null);
-                  }}
-                />
-              ))}
-              {uploadsEnabled && photos.length < MAX_PHOTOS && (
-                <button
-                  type="button"
-                  onClick={() => fileInput.current?.click()}
-                  className="flex h-[76px] w-[62px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-dashline text-[11px] text-ink-3 transition hover:border-ink/40 dark:border-zinc-700 dark:text-zinc-400"
-                >
-                  <ImagePlus className="h-5 w-5" aria-hidden="true" />
-                  Add
-                </button>
-              )}
-            </div>
+                <div className="mt-3 flex flex-wrap gap-2" role="list" aria-label="Photos in this post">
+                  {photos.map((photo, index) => (
+                    <Thumb
+                      key={photo.key}
+                      photo={photo}
+                      index={index}
+                      count={photos.length}
+                      selected={index === selected}
+                      onSelect={() => setSelected(index)}
+                      onRemove={() => remove(photo.key)}
+                      onMove={(to) => {
+                        move(index, to);
+                        setSelected(to);
+                      }}
+                      onDragStart={() => setDragFrom(index)}
+                      onDropOn={() => {
+                        if (dragFrom !== null) {
+                          move(dragFrom, index);
+                          setSelected(index);
+                        }
+                        setDragFrom(null);
+                      }}
+                    />
+                  ))}
+                  {uploadsEnabled && photos.length < MAX_PHOTOS && (
+                    <button
+                      type="button"
+                      onClick={() => fileInput.current?.click()}
+                      className="flex h-[76px] w-[62px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-dashline text-[11px] text-ink-3 transition hover:border-ink/40 dark:border-zinc-700 dark:text-zinc-400"
+                    >
+                      <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                      Add
+                    </button>
+                  )}
+                </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="text-[12.5px] font-medium text-ink-3 dark:text-zinc-400">Shape</span>
-              {ASPECTS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setAspect(option.value)}
-                  aria-pressed={aspect === option.value}
-                  className={choiceClass(aspect === option.value)}
-                >
-                  {option.label} <span className="opacity-60">{option.value}</span>
-                </button>
-              ))}
-            </div>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <span className="text-[12.5px] font-medium text-ink-3 dark:text-zinc-400">Shape</span>
+                  {ASPECTS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setAspect(option.value)}
+                      aria-pressed={aspect === option.value}
+                      className={choiceClass(aspect === option.value)}
+                    >
+                      {option.label} <span className="opacity-60">{option.value}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
 
             {current && (
               <label className="mt-4 block">
                 <span className="flex items-center gap-2 text-[13px] font-medium">
-                  Describe photo {selected + 1} for people who can't see it
+                  {video ? "Video description" : `Describe photo ${selected + 1} for people who can't see it`}
                   {current.altSuggested && (
                     <Pill tone="brand">
                       <Sparkles className="h-3 w-3" aria-hidden="true" /> Suggested
@@ -513,7 +522,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                   maxLength={500}
                   value={current.altText}
                   onChange={(e) => setAlt(current.key, e.target.value)}
-                  placeholder={photoState(current) === "ready" && !aiOff ? "Writing a description…" : "A person laughing on a beach at sunset"}
+                  placeholder={video ? "Describe the action and any important sounds" : photoState(current) === "ready" && !aiOff ? "Writing a description…" : "A person laughing on a beach at sunset"}
                   className={`${inputClass} mt-1.5 resize-none`}
                 />
               </label>
@@ -558,7 +567,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       {notice && <p className="mb-2 text-[12.5px] text-ink-3 dark:text-zinc-400">{notice}</p>}
       {showEmptyError && empty && (
         <div className="mb-3">
-          <ErrorNote message={uploadsEnabled ? "Write a post or add a photo." : "Write some text for your post."} />
+          <ErrorNote message={videoEnabled ? "Write a post or add a photo or video." : uploadsEnabled ? "Write a post or add a photo." : "Write some text for your post."} />
         </div>
       )}
       {error && (
@@ -569,7 +578,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       {(problem || preparing) && photos.length > 0 && (
         <p className="mb-3 flex items-center gap-1.5 text-[12.5px] text-ink-3 dark:text-zinc-400">
           {problem ? <TriangleAlert className="h-3.5 w-3.5 text-coral-d dark:text-coral" aria-hidden="true" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-          {problem ?? "Preparing your photos…"}
+          {problem ?? (video ? "Preparing your video…" : "Preparing your photos…")}
         </p>
       )}
 
@@ -631,7 +640,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                   variant="ghost"
                   onClick={() => save("draft")}
                   loading={saving === "draft"}
-                  disabled={Boolean(saving) || photos.some((p) => !p.media)}
+                  disabled={Boolean(saving) || states.includes("uploading") || states.includes("failed")}
                   className={dialog ? "order-first mr-auto min-h-11 !px-2" : ""}
                 >
                   {status === "scheduled" ? "Move to drafts" : "Save draft"}
@@ -777,6 +786,33 @@ function SettingRow({ icon, label, value, children }: { icon: ReactNode; label: 
         {children}
       </div>
     </details>
+  );
+}
+
+function VideoStage({ photo, onRemove }: { photo: ComposerPhoto; onRemove: () => void }) {
+  const state = photoState(photo);
+  const url = photo.media?.urls.playback;
+  const poster = photoSrc(photo, "w1080");
+  return (
+    <div className="space-y-2">
+      {url && state === "ready" && (
+        <video className="max-h-[45dvh] w-full rounded-lg bg-black" controls playsInline preload="metadata"
+          src={mediaUrl(url)} poster={poster ? mediaUrl(poster) : undefined} aria-label={photo.altText || "Video preview"} />
+      )}
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span role="status">
+          {state === "uploading" && `Uploading video · ${Math.round(photo.progress * 100)}%`}
+          {state === "preparing" && "Compressing video and checking frames…"}
+          {state === "held" && "Video awaiting review"}
+          {state === "ready" && "Video ready"}
+          {state === "failed" && (photo.error || photo.media?.error || "This video couldn't be used.")}
+        </span>
+        <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-black/5"
+          aria-label="Remove video" title="Remove video" onClick={onRemove}>
+          <Trash2 size={18} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
   );
 }
 
