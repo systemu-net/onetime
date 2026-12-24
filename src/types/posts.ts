@@ -6,6 +6,7 @@ export type PostStatus = "draft" | "scheduled" | "published" | "archived";
 
 /** A public grid tile: a photo crop or a short, access-checked text preview. */
 export type PostTile = {
+  video_duration_ms?: number | null;
   code: string;
   photos_count: number;
   text_preview?: string | null;
@@ -61,6 +62,9 @@ export type Highlight = {
 };
 
 export type ViewerPhoto = {
+  kind?: "image" | "video";
+  video_url?: string | null;
+  duration_ms?: number | null;
   id: number;
   width: number;
   height: number;
@@ -114,6 +118,8 @@ export type FullPost = {
 
 /** A photo as the composer knows it (MediaAsset#api_json). */
 export type MediaPhoto = {
+  kind?: "image" | "video";
+  duration_ms?: number | null;
   id: number;
   status: "uploading" | "uploaded" | "processing" | "ready" | "held" | "failed";
   visibility: string;
@@ -130,6 +136,8 @@ export type MediaPhoto = {
 };
 
 export type PostStats = {
+  video_plays?: number;
+  video_completions?: number;
   views: number;
   unique_viewers: number;
   clicks: number;
@@ -169,6 +177,7 @@ export type StudioPost = {
 
 /** One post on the creator's calendar (Phase 6): app/services/post_presenter.rb#calendar. */
 export type CalendarPost = {
+  video_duration_ms?: number | null;
   id: number;
   code: string | null;
   status: "published" | "scheduled" | "archived";

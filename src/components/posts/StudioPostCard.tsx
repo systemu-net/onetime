@@ -7,7 +7,8 @@ import { Btn, BtnLink, Pill } from "@/components/copilot/ui";
 import { postEditPath, postPath } from "@/routes";
 import type { StudioPost } from "@/types/posts";
 import { count, money } from "@/utils/money";
-import { Crown, Eye, Heart, Images, MousePointerClick, Pencil, Pin, Share2 } from "lucide-react";
+import { Crown, Eye, Heart, Images, MousePointerClick, Pencil, Pin, Play, Share2 } from "lucide-react";
+import { mediaUrl } from "@/apis/posts";
 import { Link } from "react-router-dom";
 
 function when(post: StudioPost): string {
@@ -57,7 +58,13 @@ export default function StudioPostCard({
         className="relative block aspect-[4/5] bg-black/5"
         style={{ background: photo?.dominant_color ?? undefined }}
       >
-        {src && <img src={src} alt={photo?.alt_text || ""} loading="lazy" className="h-full w-full object-cover" />}
+        {src && <img src={mediaUrl(src)} alt={photo?.alt_text || ""} loading="lazy" className="h-full w-full object-cover" />}
+        {photo?.kind === "video" && (
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded bg-black/75 px-2 py-1 text-xs text-white">
+            <Play size={12} fill="currentColor" aria-hidden />
+            {photo.status === "held" ? "In review" : photo.status === "failed" ? "Video unavailable" : photo.status === "ready" ? "Video" : "Processing"}
+          </span>
+        )}
         {!photo && (
           <span className="absolute inset-0 grid items-center bg-lilac-2 px-[10%] font-display text-lg font-semibold text-ink dark:bg-zinc-800 dark:text-zinc-100">
             <span className="line-clamp-5 [overflow-wrap:anywhere]" dir="auto">{post.caption || "Empty draft"}</span>
@@ -82,6 +89,9 @@ export default function StudioPostCard({
         <div className="text-[11.5px] text-ink-3 dark:text-zinc-400">{when(post)}</div>
         {published && (
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ink-2 dark:text-zinc-300">
+            {photo?.kind === "video" && (
+              <span className="basis-full">{count(post.stats.video_plays ?? 0)} plays · {count(post.stats.video_completions ?? 0)} completions</span>
+            )}
             <Stat icon={Eye} value={count(post.stats.views)} label="Views" />
             <Stat icon={MousePointerClick} value={count(post.stats.clicks)} label="Link clicks" />
             <Stat icon={Heart} value={count(post.stats.supporters)} label="Supporters" />

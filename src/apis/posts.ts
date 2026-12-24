@@ -15,6 +15,7 @@ import type {
   StudioPost,
 } from "@/types/posts";
 import { API_URL } from "./config";
+import { MAX_VIDEO_BYTES, VIDEO_ACCEPT } from "@/components/posts/video";
 
 export class PostApiError extends Error {
   constructor(
@@ -74,7 +75,13 @@ export const fetchHighlight = (handle: string, id: number, token?: string) =>
 
 export const postQrUrl = (handle: string, code: string) => `${API_URL}${profilePath(handle)}/posts/${encodeURIComponent(code)}/qr`;
 
-/** Counts a view: one beacon per post shown. Never throws. */
+/** Best effort: playback should never depend on analytics. */
+export function recordPlayback(handle: string, code: string, mediaId: number, playbackId: string, event: "play" | "complete", token?: string) {
+  void call(`${profilePath(handle)}/posts/${encodeURIComponent(code)}/playback`, {
+    token, method: "POST", keepalive: true, body: json({ media_id: mediaId, playback_id: playbackId, event }),
+  }).catch(() => {});
+}
+
 export function recordView(handle: string, code: string, token?: string) {
   fetch(`${API_URL}${profilePath(handle)}/posts/${encodeURIComponent(code)}/view`, {
     method: "POST",
@@ -152,6 +159,10 @@ const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/h
 export const PHOTO_ACCEPT = ACCEPTED.join(",");
 export const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
 
+export function mediaUrl(url: string) {
+  return url.startsWith("/media-dev/") ? API_URL + url : url;
+}
+
 /**
  * Uploads one photo and waits until its sizes are made: ask for a place, put
  * the file there (straight to S3 in production), say it arrived, then poll.
@@ -160,11 +171,13 @@ export const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
 export async function uploadPhoto(
   token: string,
   file: File,
-  { onProgress, onStart }: { onProgress?: (fraction: number) => void; onStart?: (photo: MediaPhoto) => void } = {},
+  { onProgress, onStart, allowVideo }: { onProgress?: (fraction: number) => void; onStart?: (photo: MediaPhoto) => void; allowVideo?: boolean } = {},
 ): Promise<MediaPhoto> {
   const type = (file.type || "").toLowerCase();
-  if (!ACCEPTED.includes(type)) throw new PostApiError("Photos can be JPEG, PNG, WebP, GIF or HEIC.", 422);
-  if (file.size > MAX_PHOTO_BYTES) throw new PostApiError("Photos can be up to 25 MB.", 413);
+  const video = allowVideo && type === VIDEO_ACCEPT;
+  if (!video && !ACCEPTED.includes(type)) throw new PostApiError(allowVideo ? "Choose an MP4 or a photo." : "Photos can be JPEG, PNG, WebP, GIF or HEIC.", 422);
+  if (video && file.size > MAX_VIDEO_BYTES) throw new PostApiError("Videos can be up to 100 MB.", 413);
+  if (!video && file.size > MAX_PHOTO_BYTES) throw new PostApiError("Photos can be up to 25 MB.", 413);
 
   const started = await call<{ media: MediaPhoto; upload: UploadTarget }>("/api/v1/media", {
     token,
@@ -178,6 +191,8 @@ export async function uploadPhoto(
   let media = (
     await call<{ media: MediaPhoto }>(`/api/v1/media/${started.media.id}/complete`, { token, method: "POST" })
   ).media;
+  // The composer follows video processing and review across draft saves.
+  if (video) return media;
   for (let attempt = 0; attempt < 90 && (media.status === "uploaded" || media.status === "processing"); attempt += 1) {
     await new Promise((resolve) => window.setTimeout(resolve, attempt < 10 ? 700 : 1500));
     media = (await call<{ media: MediaPhoto }>(`/api/v1/media/${started.media.id}`, { token })).media;
@@ -202,8 +217,8 @@ function putFile(
     request.onload = () =>
       request.status >= 200 && request.status < 300
         ? resolve()
-        : reject(new PostApiError("The photo didn't upload. Try again.", request.status));
-    request.onerror = () => reject(new PostApiError("The photo didn't upload. Check your connection.", 0));
+        : reject(new PostApiError("The file didn't upload. Try again.", request.status));
+    request.onerror = () => reject(new PostApiError("The file didn't upload. Check your connection.", 0));
     request.send(file);
   });
 }
@@ -211,6 +226,7 @@ function putFile(
 // ── Staff: photos the moderation check held back ────────────────────────────
 
 export type HeldPhoto = {
+  kind?: "image" | "video";
   id: number;
   status: string;
   manual_review: boolean;

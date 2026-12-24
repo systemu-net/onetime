@@ -191,6 +191,7 @@ export default function PostViewer({
     }
     // Typing a comment: the arrows move the cursor, not the post, and Escape
     // doesn't throw away what's written.
+    if (event.target instanceof HTMLVideoElement && event.key !== "Escape") return;
     const field = (event.target as HTMLElement).closest<HTMLTextAreaElement | HTMLInputElement>("textarea, input");
     if (event.key === "Escape") {
       if (!field?.value) onClose();

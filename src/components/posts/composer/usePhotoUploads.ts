@@ -1,13 +1,15 @@
 // The composer's photos: each one starts uploading the moment it's added, is
 // shown at once from the file itself, and swaps to the server's upright,
 // location-free version when that's ready (CREATOR_PAGES.md §2 and §9).
-import { deletePhoto, PostApiError, updatePhoto, uploadPhoto } from "@/apis/posts";
+import { deletePhoto, getPhoto, PostApiError, updatePhoto, uploadPhoto } from "@/apis/posts";
 import type { MediaPhoto } from "@/types/posts";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { VIDEO_ACCEPT, videoSelectionError } from "../video";
 
 export const MAX_PHOTOS = 10;
 
 export type ComposerPhoto = {
+  video?: boolean;
   key: string;
   previewUrl: string | null;
   media: MediaPhoto | null;
@@ -35,7 +37,7 @@ export function photoSrc(photo: ComposerPhoto, size: "w320" | "w640" | "w1080" |
   return urls[size] || urls.w640 || urls.w1080 || urls.w320 || photo.previewUrl;
 }
 
-export function usePhotoUploads(token: string) {
+export function usePhotoUploads(token: string, allowVideo = false) {
   const [photos, setPhotos] = useState<ComposerPhoto[]>([]);
   const focalTimers = useRef(new Map<string, number>());
   const live = useRef(photos);
@@ -45,11 +47,44 @@ export function usePhotoUploads(token: string) {
     setPhotos((list) => list.map((p) => (p.key === key ? { ...p, ...(typeof change === "function" ? change(p) : change) } : p)));
   }, []);
 
+  const clip = photos[0]?.video ? photos[0] : null;
+  const key = clip?.key;
+  const id = clip?.media?.id;
+  const status = clip?.media?.status;
+  useEffect(() => {
+    if (!key || !id || !status || !["uploaded", "processing", "held"].includes(status)) return;
+    let stopped = false;
+    let timer: number;
+    const refresh = async () => {
+      try {
+        const media = await getPhoto(token, id);
+        if (!stopped && media.status !== status) {
+          patch(key, { media });
+          return;
+        }
+      } catch (err) {
+        if (err instanceof PostApiError && [401, 403, 404].includes(err.status)) {
+          if (!stopped) patch(key, { error: err.message });
+          return;
+        }
+      }
+      if (!stopped) timer = window.setTimeout(refresh, status === "held" ? 30000 : 3000);
+    };
+    timer = window.setTimeout(refresh, status === "held" ? 30000 : 1500);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [id, key, status, token, patch]);
+
   const add = useCallback(
     (files: FileList | File[]) => {
+      const error = videoSelectionError(Array.from(files), allowVideo, live.current.length, live.current.some((p) => p.video));
+      if (error) return error;
       const room = MAX_PHOTOS - live.current.length;
       const picked = Array.from(files).slice(0, Math.max(0, room));
       const items = picked.map<ComposerPhoto>((file) => ({
+        video: file.type === VIDEO_ACCEPT,
         key: nextKey(),
         previewUrl: /image\/(jpeg|png|webp|gif)/.test(file.type) ? URL.createObjectURL(file) : null,
         media: null,
@@ -62,6 +97,7 @@ export function usePhotoUploads(token: string) {
       setPhotos((list) => [...list, ...items]);
       items.forEach((item, index) => {
         uploadPhoto(token, picked[index], {
+          allowVideo,
           onStart: (media) => patch(item.key, { media }),
           onProgress: (fraction) => patch(item.key, { progress: fraction }),
         })
@@ -78,7 +114,7 @@ export function usePhotoUploads(token: string) {
       });
       return picked.length < files.length ? `A post can have up to ${MAX_PHOTOS} photos.` : null;
     },
-    [token, patch],
+    [token, patch, allowVideo],
   );
 
   const remove = useCallback(
@@ -127,6 +163,7 @@ export function usePhotoUploads(token: string) {
   const load = useCallback((media: MediaPhoto[]) => {
     setPhotos(
       media.map((m) => ({
+        video: m.kind === "video",
         key: nextKey(),
         previewUrl: null,
         media: m,
