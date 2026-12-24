@@ -60,7 +60,7 @@ import type { Profile, PublicProfileResponse } from '@/types';
 import { getCachedUser } from '@/utils/userCache';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCookies } from 'react-cookie';
-import { Link as RouterLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import HomePage from './HomePage';
 
 type LoadState =
@@ -89,6 +89,7 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
   const { code } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const location = useLocation();
   // The owner's "Preview": the page exactly as visitors see it.
   const previewing = searchParams.get('view') === 'public';
@@ -103,6 +104,15 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
   const afterSignIn = useRef<{ run: (jwt: string) => void; cancel: () => void } | null>(null);
   // A highlight's posts, in its order, while it's open in the viewer.
   const [sequence, setSequence] = useState<string[] | null>(null);
+
+  // The profile stays mounted beneath a post. An author link goes to the
+  // profile header, unlike Close, which returns to the same grid position.
+  useEffect(() => {
+    if (!code && navigationType === 'PUSH' && location.state?.fromPost) {
+      setSequence(null);
+      window.scrollTo({ top: 0 });
+    }
+  }, [code, location.state, navigationType]);
 
   // Only a hint while loading (page speed below); whether this is the
   // owner's page comes from the server's answer.
@@ -157,6 +167,7 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
   // arrived on the post's own link, or from elsewhere in the app, lands on
   // the creator's page rather than wherever they were before.
   const pagePath = `/@${handle}`;
+  const previewQuery = previewing ? '?view=public' : '';
   const unlock = code && searchParams.get('unlock');
   const postPath = `${pagePath}/p/${code}`;
   const unlockConfirmed = useCallback(() => {
@@ -169,17 +180,17 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
     toast('Membership checkout cancelled.');
   }, [navigate, postPath, state.status, unlock]);
   const fromPage = Boolean((location.state as { fromPage?: boolean } | null)?.fromPage);
-  const openPost = (next: string) => navigate(`${pagePath}/p/${next}`, { replace: Boolean(code), state: location.state });
+  const openPost = (next: string) => navigate(`${pagePath}/p/${next}${previewQuery}`, { replace: Boolean(code), state: location.state });
   const closePost = () => {
     setSequence(null);
     if (fromPage) return navigate(-1);
     // Back to the page, still previewing if the owner was.
-    navigate(previewing ? `${pagePath}?view=public` : pagePath, { replace: true });
+    navigate(pagePath + previewQuery, { replace: true });
   };
   const openHighlight = (codes: string[]) => {
     if (codes.length === 0) return;
     setSequence(codes);
-    navigate(`${pagePath}/p/${codes[0]}`, { state: { fromPage: true } });
+    navigate(`${pagePath}/p/${codes[0]}${previewQuery}`, { state: { fromPage: true } });
   };
 
   // Joining needs an account (members manage it later). A visitor who isn't

@@ -7,6 +7,8 @@
 // tab is open.
 import { fetchGridPage, fetchHighlight, mediaUrl } from "@/apis/posts";
 import { formatCount } from "@/components/profile/format";
+import { useOptionalOwnerPage } from "@/components/profile/owner/ownerContext";
+import { postPath } from "@/routes";
 import { fullDate } from "@/utils/timeAgo";
 import type { GridPage, Highlight, PostTile } from "@/types/posts";
 import { Crown, FileText, Grid3X3, Heart, Images, List, Lock, MessageCircle, Pin, Play } from "lucide-react";
@@ -33,6 +35,7 @@ export function Tile({
   by?: string;
   to?: string;
 }) {
+  const publicView = useOptionalOwnerPage()?.preview;
   const cover = tile.cover;
   const seconds = Math.ceil((tile.video_duration_ms ?? 0) / 1000);
   // A locked members-only tile shows its public blur, never the photo.
@@ -43,7 +46,7 @@ export function Tile({
   return (
     <Link
       className={`tlp-tile${tile.locked ? " tlp-tile--locked" : ""}`}
-      to={to ?? `/@${handle}/p/${tile.code}`}
+      to={to ?? postPath(handle, tile.code) + (publicView ? "?view=public" : "")}
       state={{ fromPage: true }}
       style={{ background: cover?.color ?? undefined }}
       aria-label={by ? `${label.replace(/[.\s]+$/, "")}, by ${by}` : label}

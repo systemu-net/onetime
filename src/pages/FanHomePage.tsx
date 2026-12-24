@@ -320,7 +320,6 @@ function FeedTab({ token, onFindCreators }: { token: string; onFindCreators: () 
           onSupport={setSupporting}
           ownerView={post.viewer?.owner === true}
           requireAccount={requireAccount}
-          authorHref={`/@${post.author.handle}`}
         />
       ))}
       <div ref={sentinel} className="tlp-grid-more" aria-hidden>

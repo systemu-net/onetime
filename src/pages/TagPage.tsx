@@ -256,7 +256,6 @@ function TagPosts({ name }: { name: string }) {
           sequence={state.status === "loading" ? [code] : tagSequence(codes, code)}
           authorOf={authorOf}
           followFor={followFor}
-          linkAuthors
           onShow={onShow}
           token={token}
           supportAuthors
