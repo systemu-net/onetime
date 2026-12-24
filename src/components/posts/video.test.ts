@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_VIDEO_BYTES, videoSelectionError, watchedThrough } from "./video.ts";
+import { MAX_VIDEO_BYTES, playbackCoverage, videoSelectionError, watchedThrough } from "./video.ts";
 
 test("one MP4 only, on enabled accounts and within the limit", () => {
   const clip = { type: "video/mp4", size: MAX_VIDEO_BYTES } as File;
@@ -24,4 +24,29 @@ test("seeking to the end does not count as a completion", () => {
   assert.equal(watchedThrough(player([0, 5], [5.3, 10])), true);
   assert.equal(watchedThrough(player([0, 5], [5.3, 10]), 1), false);
   assert.equal(watchedThrough(player([0, 10]), 1), true);
+});
+
+test("a replay must earn its own completion after a full first play", () => {
+  const first = playbackCoverage(0);
+  first.progress(10);
+  assert.equal(first.complete(10), true);
+
+  const replay = playbackCoverage(0);
+  replay.progress(0.5);
+  replay.seek(9.9);
+  replay.progress(10);
+  assert.equal(replay.complete(10), false);
+});
+
+test("coverage counts overlapping segments once and keeps progress across pauses", () => {
+  const play = playbackCoverage(0);
+  play.progress(4);
+  play.progress(7);
+  play.seek(2);
+  play.progress(8);
+  assert.equal(play.complete(10), false);
+  play.seek(8.5);
+  play.progress(10);
+  assert.equal(play.complete(10), true);
+  assert.equal(play.complete(NaN), false);
 });

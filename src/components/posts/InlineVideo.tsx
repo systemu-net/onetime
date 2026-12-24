@@ -1,13 +1,13 @@
 import { mediaUrl, recordPlayback } from "@/apis/posts";
 import type { ViewerPhoto } from "@/types/posts";
 import { useEffect, useRef, useState } from "react";
-import { watchedThrough } from "./video";
+import { playbackCoverage } from "./video";
 
 type Props = { video: ViewerPhoto; handle: string; code: string; token?: string };
 
 export default function InlineVideo({ video, handle, code, token }: Props) {
   const player = useRef<HTMLVideoElement>(null);
-  const playback = useRef<string | null>(null);
+  const playback = useRef<{ id: string; coverage: ReturnType<typeof playbackCoverage> } | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -25,7 +25,6 @@ export default function InlineVideo({ video, handle, code, token }: Props) {
           el.pause();
         }
       } else if (el.paused && !el.ended && !manualPause && !motion.matches && !connection?.saveData) {
-        el.muted = true;
         void el.play().catch(() => {}); // Browser policy can require a tap.
       }
     };
@@ -63,17 +62,26 @@ export default function InlineVideo({ video, handle, code, token }: Props) {
         src={video.video_url ? mediaUrl(video.video_url) : undefined}
         poster={video.src ? mediaUrl(video.src) : undefined}
         controls muted playsInline preload="none"
-        onPlaying={() => {
+        onPlaying={({ currentTarget: el }) => {
           if (playback.current) return;
-          playback.current = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
-          recordPlayback(handle, code, video.id, playback.current, "play", token);
+          const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+          playback.current = { id, coverage: playbackCoverage(el.currentTime) };
+          recordPlayback(handle, code, video.id, id, "play", token);
+        }}
+        onSeeking={({ currentTarget: el }) => playback.current?.coverage.seek(el.currentTime)}
+        onTimeUpdate={({ currentTarget: el }) => {
+          if (!el.seeking) playback.current?.coverage.progress(el.currentTime);
         }}
         onEnded={({ currentTarget: el }) => {
-          if (playback.current && watchedThrough(el)) {
-            recordPlayback(handle, code, video.id, playback.current, "complete", token);
+          const session = playback.current;
+          if (!session) return;
+          session.coverage.progress(el.currentTime);
+          if (session.coverage.complete(el.duration)) {
+            recordPlayback(handle, code, video.id, session.id, "complete", token);
           }
           playback.current = null;
         }}
+        onEmptied={() => { playback.current = null; }}
         onError={() => setFailed(true)}
         onLoadedData={() => setFailed(false)}
       />
