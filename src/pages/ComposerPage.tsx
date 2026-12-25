@@ -220,9 +220,9 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
         ? "This photo needs approval before you can update the post."
         : "Photo review pending. Save a draft and return after approval to publish."
       : null;
-  // The file is local until the transfer is confirmed. Warn before a reload
-  // drops the only copy of the in-progress edit.
-  const unsavedVideo = video && !photos[0].attached && !saving;
+  // Keep the reload warning through the save request. A successful save
+  // unmounts the composer and removes the listener.
+  const unsavedVideo = video && !photos[0].attached;
   useEffect(() => {
     if (!unsavedVideo) return;
     const warn = (event: BeforeUnloadEvent) => {
