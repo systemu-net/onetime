@@ -30,6 +30,15 @@ function lines(ctx: Context, title: string, center: boolean, y: number, size: nu
   rows.forEach((row, i) => ctx.fillText(row, center ? WIDTH / 2 : 56, y + (i - (rows.length - 1) / 2) * size * 1.09, 584));
 }
 
+function promoHeadline(ctx: Context, tagline: string, time: number) {
+  const [lead, ...rest] = tagline.split(/(?<=\.)\s+/);
+  const settle = (delay: number) => (1 - Math.max(0, Math.min(1, (time - delay) / 4))) ** 3;
+  ctx.fillStyle = "#6127db";
+  lines(ctx, lead, true, 325 + 16 * settle(0), 86);
+  ctx.fillStyle = "#121219";
+  lines(ctx, rest.join(" "), true, 458 + 26 * settle(2), 65);
+}
+
 function drawQr(ctx: Context, rows: string[]) {
   const scale = Math.floor(316 / (rows.length + 8));
   const side = (rows.length + 8) * scale;
@@ -125,11 +134,13 @@ export function drawFrame(ctx: Context, template: Template, scene: Scene, index:
     if (logo.naturalWidth) ctx.drawImage(logo, 190, 126 + 25 * enter, 340, 111);
     ctx.fillStyle = ink;
     if (!clip) {
-      lines(ctx, title, true, 442 + 30 * enter, 69);
+      if (scene.tagline) promoHeadline(ctx, scene.tagline, time);
+      else lines(ctx, title, true, 442 + 30 * enter, 69);
       drawQr(ctx, template.qr);
       ctx.fillStyle = ink;
+      if (scene.tagline) lines(ctx, title, true, 982, 38);
       ctx.font = "700 37px Rubik, sans-serif";
-      ctx.fillText(template.destination, 360, 995, 610);
+      ctx.fillText(template.destination, 360, scene.tagline ? 1070 : 995, 610);
     } else if (promo && template.example) {
       lines(ctx, title, true, 406 + 36 * enter, 76);
       promoPage(ctx, template.example, clip.titleIndex, progress);
