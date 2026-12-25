@@ -10,7 +10,11 @@ export const MAX_PHOTOS = 10;
 
 export type ComposerPhoto = {
   video?: boolean;
-  videoFile?: File;
+  file?: File;
+  subject?: string;
+  studioExport?: boolean;
+  /** Local undo for Studio replacements. Never included in a post payload. */
+  originals?: ComposerPhoto[];
   retry?: "transfer" | "confirm";
   checkingLength?: boolean;
   reconnecting?: boolean;
@@ -28,6 +32,19 @@ export type ComposerPhoto = {
 
 let counter = 0;
 const nextKey = () => `p${Date.now().toString(36)}${(counter += 1)}`;
+
+function localPhoto(file: File): ComposerPhoto {
+  const video = file.type === VIDEO_ACCEPT;
+  return {
+    video, file, checkingLength: video, key: nextKey(),
+    previewUrl: video || /image\/(jpeg|png|webp|gif)/.test(file.type) ? URL.createObjectURL(file) : null,
+    media: null, progress: 0, error: null, altText: "", altSuggested: false, attached: false,
+  };
+}
+
+function withOriginals(list: ComposerPhoto[]): ComposerPhoto[] {
+  return list.flatMap(photo => photo.originals ? [photo, ...withOriginals(photo.originals)] : [photo]);
+}
 
 export function photoState(photo: ComposerPhoto): "uploading" | "preparing" | "ready" | "held" | "failed" {
   if (photo.error || photo.media?.status === "failed") return "failed";
@@ -132,28 +149,16 @@ export function usePhotoUploads(token: string, allowVideo = false) {
   }, [allowVideo, patch, token]);
 
   const retry = useCallback((item: ComposerPhoto) => {
-    if (item.retry && item.videoFile) void start(item, item.videoFile);
+    if (item.retry && item.file) void start(item, item.file);
   }, [start]);
 
   const add = useCallback(
-    (files: FileList | File[]) => {
+    (files: FileList | File[], studioExport = false) => {
       const error = videoSelectionError(Array.from(files), allowVideo, live.current.length, live.current.some((p) => p.video));
       if (error) return error;
       const room = MAX_PHOTOS - live.current.length;
       const picked = Array.from(files).slice(0, Math.max(0, room));
-      const items = picked.map<ComposerPhoto>((file) => ({
-        video: file.type === VIDEO_ACCEPT,
-        videoFile: file.type === VIDEO_ACCEPT ? file : undefined,
-        checkingLength: file.type === VIDEO_ACCEPT,
-        key: nextKey(),
-        previewUrl: file.type === VIDEO_ACCEPT || /image\/(jpeg|png|webp|gif)/.test(file.type) ? URL.createObjectURL(file) : null,
-        media: null,
-        progress: 0,
-        error: null,
-        altText: "",
-        altSuggested: false,
-        attached: false,
-      }));
+      const items = picked.map(file => ({ ...localPhoto(file), studioExport }));
       setPhotos((list) => [...list, ...items]);
       items.forEach((item, index) => void start(item, picked[index]));
       return picked.length < files.length ? `A post can have up to ${MAX_PHOTOS} photos.` : null;
@@ -161,16 +166,35 @@ export function usePhotoUploads(token: string, allowVideo = false) {
     [start, allowVideo],
   );
 
-  const remove = useCallback(
-    (key: string) => {
-      const photo = live.current.find((p) => p.key === key);
-      uploads.current.get(key)?.abort();
-      if (photo?.previewUrl) URL.revokeObjectURL(photo.previewUrl);
-      if (photo?.media && !photo.attached) deletePhoto(token, photo.media.id).catch(() => {});
-      setPhotos((list) => list.filter((p) => p.key !== key));
-    },
-    [token],
-  );
+  const release = useCallback((photo: ComposerPhoto) => {
+    uploads.current.get(photo.key)?.abort();
+    window.clearTimeout(focalTimers.current.get(photo.key));
+    if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl);
+    if (photo.media && !photo.attached) deletePhoto(token, photo.media.id).catch(() => {});
+  }, [token]);
+
+  const remove = useCallback((key: string, restore = false) => {
+    const item = live.current.find(p => p.key === key);
+    if (!item) return;
+    (restore ? [item] : withOriginals([item])).forEach(release);
+    setPhotos(list => list.flatMap(p => p.key !== key ? [p] : restore ? p.originals ?? [] : []));
+  }, [release]);
+
+  const replaceMedia = (file: File, sourceKeys: string[]) => {
+    const originals = live.current.filter(p => sourceKeys.includes(p.key));
+    const item = localPhoto(file);
+    if (originals.length !== sourceKeys.length || originals.some(p => photoState(p) !== "ready" || p.attached) ||
+        (item.video ? !allowVideo || originals.length !== live.current.length : originals.length !== 1)) {
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      return "Selection changed. Try again.";
+    }
+    item.originals = originals;
+    if (!item.video && !originals[0].altSuggested) item.altText = originals[0].altText;
+    setPhotos(list => item.video ? [item] : list.map(p => p.key === sourceKeys[0] ? item : p));
+    void start(item, file);
+  };
+
+  const setSubject = useCallback((key: string, subject: string) => patch(key, { subject }), [patch]);
 
   const move = useCallback((from: number, to: number) => {
     setPhotos((list) => {
@@ -182,7 +206,8 @@ export function usePhotoUploads(token: string, allowVideo = false) {
     });
   }, []);
 
-  const setAlt = useCallback((key: string, altText: string, suggested = false) => patch(key, { altText, altSuggested: suggested }), [patch]);
+  const setAlt = useCallback((key: string, altText: string, suggested = false) =>
+    patch(key, p => suggested && p.altText && !p.altSuggested ? {} : { altText, altSuggested: suggested }), [patch]);
 
   // Moving the focal point re-cuts the grid tile on the server; wait for the
   // creator to stop clicking first.
@@ -223,20 +248,19 @@ export function usePhotoUploads(token: string, allowVideo = false) {
 
   /** Photos uploaded here but never posted: delete them on the way out. */
   const discardUnposted = useCallback(() => {
-    live.current.forEach((p) => {
-      uploads.current.get(p.key)?.abort();
-      if (p.media && !p.attached) deletePhoto(token, p.media.id).catch(() => {});
-    });
-  }, [token]);
+    withOriginals(live.current).forEach(release);
+  }, [release]);
+
+  const discardReplaced = () => live.current.forEach(p => withOriginals(p.originals ?? []).forEach(release));
 
   useEffect(
     () => () => {
       uploads.current.forEach((controller) => controller.abort());
-      live.current.forEach((p) => p.previewUrl && URL.revokeObjectURL(p.previewUrl));
+      withOriginals(live.current).forEach((p) => p.previewUrl && URL.revokeObjectURL(p.previewUrl));
       focalTimers.current.forEach((timer) => window.clearTimeout(timer));
     },
     [],
   );
 
-  return { photos, add, retry, remove, move, setAlt, setFocal, load, discardUnposted };
+  return { photos, add, retry, remove, move, setAlt, setSubject, setFocal, load, discardUnposted, replaceMedia, discardReplaced };
 }

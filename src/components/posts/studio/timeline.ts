@@ -7,7 +7,10 @@ export type Template = {
   example?: string;
   qr: string[];
 };
-export type StudioConfig = { can_post: boolean; max_seconds: number; templates: Template[] };
+export type StudioConfig = {
+  can_post: boolean; max_seconds: number; templates: Template[];
+  automatic?: { title: string; closing: string; outro: boolean };
+};
 
 // Integer tenths keep the trim sliders, clock and 30 fps frame boundaries aligned.
 export const FPS = 30;
@@ -29,6 +32,7 @@ export type Clip = {
   muted: boolean;
   fit: boolean;
   top: boolean;
+  automatic?: boolean;
 };
 
 export function graphics(template: Template): Clip[] {

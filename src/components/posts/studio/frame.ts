@@ -44,11 +44,27 @@ function drawQr(ctx: Context, rows: string[]) {
   });
 }
 
+// A low-resolution wash of the same shot behind fitted footage keeps the
+// whole landscape frame visible without a full-size blur for every frame.
+const backdrop = document.createElement("canvas");
+backdrop.width = 12;
+backdrop.height = 22;
+
 function media(ctx: Context, image: Picture, scene: Scene, progress: number) {
   const w = image instanceof HTMLVideoElement ? image.videoWidth : image.width;
   const h = image instanceof HTMLVideoElement ? image.videoHeight : image.height;
   if (!w || !h) return;
   const fit = scene.clip?.fit;
+  if (fit && scene.clip?.automatic) {
+    const back = backdrop.getContext("2d")!;
+    back.fillStyle = "#121219";
+    back.fillRect(0, 0, backdrop.width, backdrop.height);
+    back.drawImage(image, 0, 0, backdrop.width, backdrop.height);
+    ctx.save();
+    ctx.globalAlpha = 0.48;
+    ctx.drawImage(backdrop, 0, 0, WIDTH, HEIGHT);
+    ctx.restore();
+  }
   const scale = fit ? Math.min(WIDTH / w, HEIGHT / h) :
     Math.max(WIDTH / w, HEIGHT / h) * (scene.clip?.kind === "image" ? 1 + progress * 0.07 : 1);
   ctx.drawImage(image, (WIDTH - scale * w) / 2, (HEIGHT - scale * h) / 2, w * scale, h * scale);
@@ -142,6 +158,14 @@ export function drawFrame(ctx: Context, template: Template, scene: Scene, index:
       lines(ctx, title, false, y + 24 * enter, 67);
     }
     if (promo && logo.naturalWidth) ctx.drawImage(logo, 54, clip.top ? 980 : 90, 202, 66);
+    if (clip.automatic) {
+      const fade = Math.min(index ? time : ticks, ticks - time);
+      if (fade < 1.5) {
+        ctx.globalAlpha = Math.max(0, 1 - fade / 1.5);
+        ctx.fillStyle = "#121219";
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      }
+    }
   }
   ctx.restore();
 }

@@ -120,7 +120,7 @@ export const updatePost = (token: string, id: number, body: ComposeRequest) =>
 export const deletePost = (token: string, id: number) => call<void>(`/api/v1/posts/${id}`, { token, method: "DELETE" });
 
 export const describePhotos = (token: string, photoIds: number[]) =>
-  call<{ alt_texts: Record<string, string>; available: boolean }>("/api/v1/posts/describe", {
+  call<{ alt_texts: Record<string, string>; subjects?: Record<string, string>; available: boolean }>("/api/v1/posts/describe", {
     token,
     method: "POST",
     body: json({ photo_ids: photoIds }),

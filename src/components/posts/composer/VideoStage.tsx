@@ -17,7 +17,7 @@ function VideoPreview({ photo }: { photo: ComposerPhoto }) {
   const source = local && !failed.includes(local) ? local : playback ? mediaUrl(playback) : null;
   const poster = photoSrc(photo, "w1080");
   const label = videoDurationLabel(duration || (photo.media?.duration_ms ?? 0) / 1000);
-  const file = photo.videoFile;
+  const file = photo.file;
   const size = file && (file.size < 1024 ** 2
     ? `${Math.ceil(file.size / 1024)} KB`
     : `${(file.size / 1024 ** 2).toFixed(1)} MB`);
