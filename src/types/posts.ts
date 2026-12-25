@@ -1,7 +1,7 @@
 // Creator-page posts (CREATOR_PAGES.md, phase 2). Shapes match
 // app/services/post_presenter.rb and public_posts.rb in thin.ly.
 
-export type PostAspect = "4:5" | "1:1" | "1.91:1";
+export type PostAspect = "4:5" | "1:1" | "1.91:1" | "9:16";
 export type PostStatus = "draft" | "scheduled" | "published" | "archived";
 
 /** A public grid tile: a photo crop or a short, access-checked text preview. */
