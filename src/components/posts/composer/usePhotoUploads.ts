@@ -1,15 +1,19 @@
 // The composer's photos: each one starts uploading the moment it's added, is
 // shown at once from the file itself, and swaps to the server's upright,
 // location-free version when that's ready (CREATOR_PAGES.md §2 and §9).
-import { deletePhoto, getPhoto, PostApiError, updatePhoto, uploadPhoto } from "@/apis/posts";
+import { completeUpload, deletePhoto, getPhoto, PostApiError, updatePhoto, uploadPhoto } from "@/apis/posts";
 import type { MediaPhoto } from "@/types/posts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { VIDEO_ACCEPT, videoSelectionError } from "../video";
+import { checkVideoLength, VIDEO_ACCEPT, videoRetryStep, videoSelectionError } from "../video";
 
 export const MAX_PHOTOS = 10;
 
 export type ComposerPhoto = {
   video?: boolean;
+  videoFile?: File;
+  retry?: "transfer" | "confirm";
+  checkingLength?: boolean;
+  reconnecting?: boolean;
   key: string;
   previewUrl: string | null;
   media: MediaPhoto | null;
@@ -34,11 +38,12 @@ export function photoState(photo: ComposerPhoto): "uploading" | "preparing" | "r
 
 export function photoSrc(photo: ComposerPhoto, size: "w320" | "w640" | "w1080" | "grid" = "w640"): string | null {
   const urls = photo.media?.urls ?? {};
-  return urls[size] || urls.w640 || urls.w1080 || urls.w320 || photo.previewUrl;
+  return urls[size] || urls.w640 || urls.w1080 || urls.w320 || (photo.video ? null : photo.previewUrl);
 }
 
 export function usePhotoUploads(token: string, allowVideo = false) {
   const [photos, setPhotos] = useState<ComposerPhoto[]>([]);
+  const uploads = useRef(new Map<string, AbortController>());
   const focalTimers = useRef(new Map<string, number>());
   const live = useRef(photos);
   live.current = photos;
@@ -54,18 +59,24 @@ export function usePhotoUploads(token: string, allowVideo = false) {
   useEffect(() => {
     if (!key || !id || !status || !["uploaded", "processing", "held"].includes(status)) return;
     let stopped = false;
+    let reconnecting = false;
     let timer: number;
     const refresh = async () => {
       try {
         const media = await getPhoto(token, id);
-        if (!stopped && media.status !== status) {
-          patch(key, { media });
-          return;
+        if (!stopped && (media.status !== status || reconnecting)) {
+          patch(key, { media, reconnecting: false });
+          reconnecting = false;
+          if (media.status !== status) return;
         }
       } catch (err) {
         if (err instanceof PostApiError && [401, 403, 404].includes(err.status)) {
-          if (!stopped) patch(key, { error: err.message });
+          if (!stopped) patch(key, { error: err.message, reconnecting: false });
           return;
+        }
+        if (!stopped && !reconnecting) {
+          reconnecting = true;
+          patch(key, { reconnecting });
         }
       }
       if (!stopped) timer = window.setTimeout(refresh, status === "held" ? 30000 : 3000);
@@ -77,6 +88,53 @@ export function usePhotoUploads(token: string, allowVideo = false) {
     };
   }, [id, key, status, token, patch]);
 
+  const start = useCallback(async (item: ComposerPhoto, file: File) => {
+    const { key } = item;
+    if (uploads.current.has(key)) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    uploads.current.set(key, controller);
+    let transferred = item.retry === "confirm";
+    try {
+      if (item.retry) {
+        patch(key, { retry: undefined, error: null, ...(!transferred && { media: null, progress: 0 }) });
+        if (!transferred && item.media && !item.attached) deletePhoto(token, item.media.id).catch(() => {});
+      } else if (item.video && item.previewUrl) {
+        const error = await checkVideoLength(item.previewUrl, signal);
+        if (signal.aborted) return;
+        patch(key, { checkingLength: false, error });
+        if (error) return;
+      }
+      const media = transferred && item.media
+        ? await completeUpload(token, item.media.id, signal)
+        : await uploadPhoto(token, file, {
+            allowVideo, signal,
+            onStart: (media) => patch(key, { media }),
+            onProgress: (progress) => patch(key, { progress }),
+            onTransferred: () => {
+              transferred = true;
+              patch(key, { progress: 1 });
+            },
+          });
+      if (!signal.aborted) patch(key, {
+        media, progress: 1,
+        error: media.status === "failed" ? media.error || (item.video ? "This video couldn't be used." : "This photo couldn't be used.") : null,
+      });
+    } catch (err) {
+      if (signal.aborted) return;
+      patch(key, {
+        error: err instanceof PostApiError ? err.message : (item.video ? "The video didn't upload." : "The photo didn't upload."),
+        retry: item.video && err instanceof PostApiError ? videoRetryStep(err.status, transferred) : undefined,
+      });
+    } finally {
+      uploads.current.delete(key);
+    }
+  }, [allowVideo, patch, token]);
+
+  const retry = useCallback((item: ComposerPhoto) => {
+    if (item.retry && item.videoFile) void start(item, item.videoFile);
+  }, [start]);
+
   const add = useCallback(
     (files: FileList | File[]) => {
       const error = videoSelectionError(Array.from(files), allowVideo, live.current.length, live.current.some((p) => p.video));
@@ -85,8 +143,10 @@ export function usePhotoUploads(token: string, allowVideo = false) {
       const picked = Array.from(files).slice(0, Math.max(0, room));
       const items = picked.map<ComposerPhoto>((file) => ({
         video: file.type === VIDEO_ACCEPT,
+        videoFile: file.type === VIDEO_ACCEPT ? file : undefined,
+        checkingLength: file.type === VIDEO_ACCEPT,
         key: nextKey(),
-        previewUrl: /image\/(jpeg|png|webp|gif)/.test(file.type) ? URL.createObjectURL(file) : null,
+        previewUrl: file.type === VIDEO_ACCEPT || /image\/(jpeg|png|webp|gif)/.test(file.type) ? URL.createObjectURL(file) : null,
         media: null,
         progress: 0,
         error: null,
@@ -95,31 +155,16 @@ export function usePhotoUploads(token: string, allowVideo = false) {
         attached: false,
       }));
       setPhotos((list) => [...list, ...items]);
-      items.forEach((item, index) => {
-        uploadPhoto(token, picked[index], {
-          allowVideo,
-          onStart: (media) => patch(item.key, { media }),
-          onProgress: (fraction) => patch(item.key, { progress: fraction }),
-        })
-          .then((media) =>
-            patch(item.key, (p) => ({
-              media,
-              progress: 1,
-              error: media.status === "failed" ? media.error || "This photo couldn't be used." : null,
-              // Keep anything typed while it was uploading.
-              altText: p.altText,
-            })),
-          )
-          .catch((err: unknown) => patch(item.key, { error: err instanceof PostApiError ? err.message : "The photo didn't upload." }));
-      });
+      items.forEach((item, index) => void start(item, picked[index]));
       return picked.length < files.length ? `A post can have up to ${MAX_PHOTOS} photos.` : null;
     },
-    [token, patch, allowVideo],
+    [start, allowVideo],
   );
 
   const remove = useCallback(
     (key: string) => {
       const photo = live.current.find((p) => p.key === key);
+      uploads.current.get(key)?.abort();
       if (photo?.previewUrl) URL.revokeObjectURL(photo.previewUrl);
       if (photo?.media && !photo.attached) deletePhoto(token, photo.media.id).catch(() => {});
       setPhotos((list) => list.filter((p) => p.key !== key));
@@ -179,17 +224,19 @@ export function usePhotoUploads(token: string, allowVideo = false) {
   /** Photos uploaded here but never posted: delete them on the way out. */
   const discardUnposted = useCallback(() => {
     live.current.forEach((p) => {
+      uploads.current.get(p.key)?.abort();
       if (p.media && !p.attached) deletePhoto(token, p.media.id).catch(() => {});
     });
   }, [token]);
 
   useEffect(
     () => () => {
+      uploads.current.forEach((controller) => controller.abort());
       live.current.forEach((p) => p.previewUrl && URL.revokeObjectURL(p.previewUrl));
       focalTimers.current.forEach((timer) => window.clearTimeout(timer));
     },
     [],
   );
 
-  return { photos, add, remove, move, setAlt, setFocal, load, discardUnposted };
+  return { photos, add, retry, remove, move, setAlt, setFocal, load, discardUnposted };
 }

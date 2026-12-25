@@ -163,6 +163,12 @@ export function mediaUrl(url: string) {
   return url.startsWith("/media-dev/") ? API_URL + url : url;
 }
 
+// Idempotent. If the confirmation response is lost we can retry just this
+// step without transferring the file again.
+export async function completeUpload(token: string, id: number, signal?: AbortSignal) {
+  return (await call<{ media: MediaPhoto }>(`/api/v1/media/${id}/complete`, { token, method: "POST", signal })).media;
+}
+
 /**
  * Uploads one photo and waits until its sizes are made: ask for a place, put
  * the file there (straight to S3 in production), say it arrived, then poll.
@@ -171,7 +177,13 @@ export function mediaUrl(url: string) {
 export async function uploadPhoto(
   token: string,
   file: File,
-  { onProgress, onStart, allowVideo }: { onProgress?: (fraction: number) => void; onStart?: (photo: MediaPhoto) => void; allowVideo?: boolean } = {},
+  { onProgress, onStart, onTransferred, allowVideo, signal }: {
+    onProgress?: (fraction: number) => void;
+    onStart?: (photo: MediaPhoto) => void;
+    onTransferred?: () => void;
+    allowVideo?: boolean;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<MediaPhoto> {
   const type = (file.type || "").toLowerCase();
   const video = allowVideo && type === VIDEO_ACCEPT;
@@ -182,20 +194,19 @@ export async function uploadPhoto(
   const started = await call<{ media: MediaPhoto; upload: UploadTarget }>("/api/v1/media", {
     token,
     method: "POST",
+    signal,
     body: json({ content_type: type, byte_size: file.size }),
   });
   onStart?.(started.media);
   const target = started.upload.url.startsWith("/") ? `${API_URL}${started.upload.url}` : started.upload.url;
-  await putFile(target, started.upload.method, started.upload.headers, file, onProgress);
-
-  let media = (
-    await call<{ media: MediaPhoto }>(`/api/v1/media/${started.media.id}/complete`, { token, method: "POST" })
-  ).media;
+  await putFile(target, started.upload.method, started.upload.headers, file, onProgress, signal);
+  onTransferred?.();
+  let media = await completeUpload(token, started.media.id, signal);
   // The composer follows video processing and review across draft saves.
   if (video) return media;
   for (let attempt = 0; attempt < 90 && (media.status === "uploaded" || media.status === "processing"); attempt += 1) {
     await new Promise((resolve) => window.setTimeout(resolve, attempt < 10 ? 700 : 1500));
-    media = (await call<{ media: MediaPhoto }>(`/api/v1/media/${started.media.id}`, { token })).media;
+    media = (await call<{ media: MediaPhoto }>(`/api/v1/media/${started.media.id}`, { token, signal })).media;
   }
   return media;
 }
@@ -206,12 +217,30 @@ function putFile(
   headers: Record<string, string>,
   file: File,
   onProgress?: (fraction: number) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     const request = new XMLHttpRequest();
     request.open(method || "PUT", url);
     Object.entries(headers || {}).forEach(([name, value]) => request.setRequestHeader(name, value));
+    const abort = () => request.abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    request.onabort = () => reject(new PostApiError("Upload interrupted. Try again.", 0));
+    // Allow slow connections, but recover if the transfer stops making progress.
+    let idle: number;
+    const resetIdle = () => {
+      if (file.type !== VIDEO_ACCEPT) return;
+      window.clearTimeout(idle);
+      idle = window.setTimeout(abort, 60_000);
+    };
+    request.onloadend = () => {
+      window.clearTimeout(idle);
+      signal?.removeEventListener("abort", abort);
+    };
+    resetIdle();
     request.upload.onprogress = (event) => {
+      resetIdle();
       if (event.lengthComputable) onProgress?.(event.loaded / event.total);
     };
     request.onload = () =>

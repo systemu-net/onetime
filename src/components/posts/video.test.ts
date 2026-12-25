@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_VIDEO_BYTES, playbackCoverage, videoSelectionError, watchedThrough } from "./video.ts";
+import { MAX_VIDEO_BYTES, playbackCoverage, videoDurationLabel, videoLengthError, videoRetryStep, videoSelectionError, watchedThrough } from "./video.ts";
 
 test("one MP4 only, on enabled accounts and within the limit", () => {
   const clip = { type: "video/mp4", size: MAX_VIDEO_BYTES } as File;
@@ -49,4 +49,27 @@ test("coverage counts overlapping segments once and keeps progress across pauses
   play.progress(10);
   assert.equal(play.complete(10), true);
   assert.equal(play.complete(NaN), false);
+});
+
+test("only known durations over the limit block a local upload", () => {
+  assert.equal(videoLengthError(90), null);
+  assert.match(videoLengthError(90.01)!, /90 seconds/);
+  for (const unknown of [NaN, Infinity, 0]) {
+    assert.equal(videoLengthError(unknown), null);
+    assert.equal(videoDurationLabel(unknown), null);
+  }
+  assert.equal(videoDurationLabel(0.25), "0:01");
+  assert.equal(videoDurationLabel(59.9), "1:00");
+  assert.equal(videoDurationLabel(90), "1:30");
+});
+
+test("transient upload errors allow retry, permission and validation errors do not", () => {
+  for (const status of [0, 408, 429, 500, 502, 503]) {
+    assert.equal(videoRetryStep(status, false), "transfer");
+    assert.equal(videoRetryStep(status, true), "confirm");
+  }
+  for (const status of [401, 403, 404, 413, 422]) {
+    assert.equal(videoRetryStep(status, false), undefined);
+    assert.equal(videoRetryStep(status, true), undefined);
+  }
 });
