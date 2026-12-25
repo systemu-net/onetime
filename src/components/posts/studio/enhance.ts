@@ -33,8 +33,9 @@ function paint(image: HTMLImageElement, info: Insight, look: Look | null, size: 
   return canvas;
 }
 
-export async function suggestions(url: string, subject: string, avatar: boolean) {
+export async function suggestions(url: string, subject: string, avatar: boolean, signal: AbortSignal) {
   const image = await loadImage(url);
+  signal.throwIfAborted();
   if (!image.naturalWidth || image.naturalWidth * image.naturalHeight > 40000000) throw new Error("Photo too large");
   const info = sample(image);
   const variants = [null, ...looks(info, subject, avatar)];

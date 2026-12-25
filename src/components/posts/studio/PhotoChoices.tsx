@@ -22,22 +22,22 @@ export default function PhotoChoices({ url, subject = "other", avatar = false, o
     active.current = true;
     return () => { active.current = false; };
   }, []);
-  // Once a look is selected, a late subject hint must not change that choice.
-  const hint = useRef(subject);
-  if (!selected) hint.current = subject;
-  const category = hint.current;
+  // Lock the displayed looks while one is selected. Returning to Original
+  // lets the latest subject hint take effect.
   useEffect(() => {
-    let current = true;
-    suggestions(url, category, avatar).then(results => {
-      if (current) {
+    if (selected !== 0) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    suggestions(url, subject, avatar, signal).then(results => {
+      if (!signal.aborted) {
         setChoices(results);
         setError("");
       }
     }).catch(() => {
-      if (current) setError("This photo can't be enhanced here.");
+      if (!signal.aborted) setError("This photo can't be enhanced here.");
     });
-    return () => { current = false; };
-  }, [url, category, avatar]);
+    return () => controller.abort();
+  }, [url, subject, avatar, selected]);
 
   async function applyChoice(download: boolean) {
     if (selected === 0) return onChoose();

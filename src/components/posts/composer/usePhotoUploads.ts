@@ -5,6 +5,7 @@ import { completeUpload, deletePhoto, getPhoto, PostApiError, updatePhoto, uploa
 import type { MediaPhoto } from "@/types/posts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { checkVideoLength, VIDEO_ACCEPT, videoRetryStep, videoSelectionError } from "../video";
+import { altChange, patchPhotos, withOriginals, type PhotoChange } from "./photoHistory";
 
 export const MAX_PHOTOS = 10;
 
@@ -42,10 +43,6 @@ function localPhoto(file: File): ComposerPhoto {
   };
 }
 
-function withOriginals(list: ComposerPhoto[]): ComposerPhoto[] {
-  return list.flatMap(photo => photo.originals ? [photo, ...withOriginals(photo.originals)] : [photo]);
-}
-
 export function photoState(photo: ComposerPhoto): "uploading" | "preparing" | "ready" | "held" | "failed" {
   if (photo.error || photo.media?.status === "failed") return "failed";
   if (!photo.media || photo.media.status === "uploading") return "uploading";
@@ -65,8 +62,8 @@ export function usePhotoUploads(token: string, allowVideo = false) {
   const live = useRef(photos);
   live.current = photos;
 
-  const patch = useCallback((key: string, change: Partial<ComposerPhoto> | ((p: ComposerPhoto) => Partial<ComposerPhoto>)) => {
-    setPhotos((list) => list.map((p) => (p.key === key ? { ...p, ...(typeof change === "function" ? change(p) : change) } : p)));
+  const patch = useCallback((key: string, change: PhotoChange) => {
+    setPhotos(list => patchPhotos(list, key, change));
   }, []);
 
   const clip = photos[0]?.video ? photos[0] : null;
@@ -188,9 +185,13 @@ export function usePhotoUploads(token: string, allowVideo = false) {
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
       return "Selection changed. Try again.";
     }
-    item.originals = originals;
-    if (!item.video && !originals[0].altSuggested) item.altText = originals[0].altText;
-    setPhotos(list => item.video ? [item] : list.map(p => p.key === sourceKeys[0] ? item : p));
+    // Capture queued description edits from the same batch as the replacement.
+    setPhotos(list => {
+      if (item.video) return [{ ...item, originals: list }];
+      return list.map(p => p.key === sourceKeys[0]
+        ? { ...item, originals: [p], altText: p.altSuggested ? "" : p.altText }
+        : p);
+    });
     void start(item, file);
   };
 
@@ -207,7 +208,7 @@ export function usePhotoUploads(token: string, allowVideo = false) {
   }, []);
 
   const setAlt = useCallback((key: string, altText: string, suggested = false) =>
-    patch(key, p => suggested && p.altText && !p.altSuggested ? {} : { altText, altSuggested: suggested }), [patch]);
+    patch(key, altChange(altText, suggested)), [patch]);
 
   // Moving the focal point re-cuts the grid tile on the server; wait for the
   // creator to stop clicking first.
