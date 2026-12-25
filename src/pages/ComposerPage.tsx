@@ -22,14 +22,16 @@ import type { CommentsMode } from "@/types/social";
 import { moneyPer } from "@/utils/money";
 import { getCachedUser } from "@/utils/userCache";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
-import { ArrowLeft, ArrowRight, CalendarClock, ChevronDown, Globe, Heart, ImagePlus, Loader2, Lock, MessageCircle, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
-import { type DragEvent, type MouseEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, CalendarClock, ChevronDown, Clapperboard, Globe, Heart, ImagePlus, Loader2, Lock, MessageCircle, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
+import { type DragEvent, type MouseEvent, type ReactNode, lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useCookies } from "react-cookie";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
+const VideoStudio = lazy(() => import("@/components/posts/studio/VideoStudio"));
 const CAPTION_LIMIT = 2200;
 const ASPECTS: { value: PostAspect; label: string; ratio: string }[] = [
   { value: "4:5", label: "Portrait", ratio: "4 / 5" },
+  { value: "9:16", label: "Vertical", ratio: "9 / 16" },
   { value: "1:1", label: "Square", ratio: "1 / 1" },
   { value: "1.91:1", label: "Landscape", ratio: "1.91 / 1" },
 ];
@@ -86,6 +88,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const editorId = useId();
   const captionId = dialog ? editorId : "caption";
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [studio, setStudio] = useState(false);
   const [cookies] = useCookies(["token", "plan"]);
   const owner = useOptionalOwnerPage();
   const profile = dialog ? owner?.payload : undefined;
@@ -277,7 +280,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   };
 
   const save = async (target: PostStatus) => {
-    if (saving || confirmDiscard) return;
+    if (saving || confirmDiscard || studio) return;
     setError(null);
     setShowEmptyError(empty);
     if (empty) return;
@@ -318,7 +321,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const dirty = !empty || scheduling || askSupport || showCount || commentsMode !== "everyone" ||
     audience !== (membersOnly ? "members" : "public") || minTierId !== null || Boolean(publicPreview.trim());
   const cancel = () => {
-    if (saving || confirmDiscard) return;
+    if (saving || confirmDiscard || studio) return;
     if (dialog && dirty) {
       setConfirmDiscard(true);
     } else {
@@ -425,6 +428,26 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
               {videoEnabled ? "Add photos or video" : "Add photos"}
             </Btn>
             <span className="text-[12px] text-ink-3 dark:text-zinc-400">{videoEnabled ? `Up to ${MAX_PHOTOS} photos or 1 MP4 · ${MAX_VIDEO_SECONDS} sec, 100 MB max` : `Optional · up to ${MAX_PHOTOS}`}</span>
+          </div>
+        )}
+        {!photos.length && (
+          <div className="mt-3">
+            <Btn variant="brand" size="sm" disabled={Boolean(saving) || loadingPost} onClick={() => setStudio(true)}>
+              <Clapperboard size={16} /> Open thin.ly Studio
+            </Btn>
+            {studio && (
+              <Suspense fallback={<span role="status"> Loading Studio...</span>}>
+                <VideoStudio token={token} onClose={() => setStudio(false)}
+                  onAttach={videoEnabled && uploadsEnabled ? (file) => {
+                    const error = add([file]);
+                    if (error) return error;
+                    setAspect("9:16");
+                    setSelected(0);
+                    setNotice(null);
+                    setStudio(false);
+                  } : undefined} />
+              </Suspense>
+            )}
           </div>
         )}
         {tags.length > 0 && (

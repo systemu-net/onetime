@@ -1,4 +1,4 @@
-// A post's photos in one frame at the post's shape (4:5, 1:1 or 1.91:1).
+// A post's photos in one frame at the post's selected aspect ratio.
 // Swipe on a phone (native scroll snapping), arrows and ←/→ elsewhere. Each
 // photo keeps its focal point in frame and shows its blur placeholder while
 // the real thing loads, at the size the screen needs (srcset).
@@ -6,7 +6,7 @@ import type { PostAspect, ViewerPhoto } from "@/types/posts";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
-const RATIO: Record<PostAspect, string> = { "4:5": "4 / 5", "1:1": "1 / 1", "1.91:1": "1.91 / 1" };
+const RATIO: Record<PostAspect, string> = { "4:5": "4 / 5", "1:1": "1 / 1", "1.91:1": "1.91 / 1", "9:16": "9 / 16" };
 
 export default function PhotoCarousel({
   photos,
