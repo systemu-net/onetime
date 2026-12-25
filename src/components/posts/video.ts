@@ -1,5 +1,6 @@
 export const VIDEO_ACCEPT = "video/mp4";
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+export const MAX_VIDEO_SECONDS = 90;
 
 export function videoSelectionError(files: File[], enabled: boolean, existing: number, hasVideo: boolean) {
   const video = files.find((file) => file.type === VIDEO_ACCEPT);
@@ -39,4 +40,44 @@ export function playbackCoverage(start: number) {
       return covered >= duration * 0.95;
     },
   };
+}
+
+export function videoDurationLabel(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  const total = Math.ceil(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+export function videoLengthError(seconds: number) {
+  return Number.isFinite(seconds) && seconds > MAX_VIDEO_SECONDS
+    ? `Trim this video to ${MAX_VIDEO_SECONDS} seconds or less, then choose it again.`
+    : null;
+}
+
+// Metadata is a fast local check. Leave unsupported codecs and unknown
+// durations to the server, which always validates the original file.
+export function checkVideoLength(url: string, signal: AbortSignal): Promise<string | null> {
+  return new Promise((resolve) => {
+    const probe = document.createElement("video");
+    const done = () => {
+      window.clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      probe.onloadedmetadata = probe.onerror = null;
+      const seconds = probe.duration;
+      probe.removeAttribute("src");
+      probe.load();
+      resolve(videoLengthError(seconds));
+    };
+    const timer = window.setTimeout(done, 3000);
+    signal.addEventListener("abort", done, { once: true });
+    probe.preload = "metadata";
+    probe.onloadedmetadata = probe.onerror = done;
+    probe.src = url;
+  });
+}
+
+export function videoRetryStep(status: number, transferred: boolean) {
+  if (status === 0 || status === 408 || status === 429 || status >= 500) {
+    return transferred ? "confirm" : "transfer";
+  }
 }

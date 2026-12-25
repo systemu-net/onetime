@@ -4,8 +4,9 @@
 //
 // The same page edits a post: /posts/:id/edit.
 import { listTiers } from "@/apis/memberships";
-import { createPost, describePhotos, getPost, mediaUrl, PostApiError, PHOTO_ACCEPT, suggestCaption, updatePost } from "@/apis/posts";
-import { VIDEO_ACCEPT } from "@/components/posts/video";
+import { createPost, describePhotos, getPost, PostApiError, PHOTO_ACCEPT, suggestCaption, updatePost } from "@/apis/posts";
+import { VideoStage } from "@/components/posts/composer/VideoStage";
+import { MAX_VIDEO_SECONDS, VIDEO_ACCEPT } from "@/components/posts/video";
 import MainLayout from "@/components/layouts/MainLayout";
 import { cx, inputClass } from "@/components/copilot/classes";
 import { Btn, ErrorNote, Modal, Pill, Surface } from "@/components/copilot/ui";
@@ -113,7 +114,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       viewport.removeEventListener("scroll", resize);
     };
   }, []);
-  const { photos, add, remove, move, setAlt, setFocal, load, discardUnposted } = usePhotoUploads(token, videoEnabled);
+  const { photos, add, retry, remove, move, setAlt, setFocal, load, discardUnposted } = usePhotoUploads(token, videoEnabled);
   const video = photos[0]?.video;
 
   const [editing, setEditing] = useState<StudioPost | null>(null);
@@ -211,13 +212,27 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const states = photos.map(photoState);
   const empty = photos.length === 0 && !caption.trim();
   const preparing = states.some((s) => s === "uploading" || s === "preparing");
-  const problem = states.includes("failed")
-    ? `Remove the ${video ? "video" : "photo"} that couldn't be used.`
+  const problem = states.includes("failed") || states.includes("held");
+  const photoProblem = states.includes("failed")
+    ? "Remove the photo that couldn't be used."
     : states.includes("held")
       ? editing && editing.status !== "draft"
-        ? `This ${video ? "video" : "photo"} needs approval before you can update the post.`
-        : `${video ? "Video" : "Photo"} review pending. Save a draft and return after approval to publish.`
+        ? "This photo needs approval before you can update the post."
+        : "Photo review pending. Save a draft and return after approval to publish."
       : null;
+  // Keep the reload warning through the save request. A successful save
+  // unmounts the composer and removes the listener.
+  const unsavedVideo = video && !photos[0].attached;
+  useEffect(() => {
+    if (!unsavedVideo) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsavedVideo]);
+
   const current: ComposerPhoto | undefined = photos[selected];
   const status: PostStatus = editing?.status ?? "draft";
   const live = status === "published" || status === "archived";
@@ -336,12 +351,15 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
         <textarea
           id={captionId}
           data-autofocus={dialog || undefined}
-          rows={photos.length ? 5 : 8}
+          rows={video ? 2 : photos.length ? 5 : 8}
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
           placeholder="What would you like to share?"
           className={dialog
-            ? "mt-4 block h-[clamp(9rem,30dvh,20rem)] w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-relaxed text-inherit outline-none placeholder:text-ink-3 focus-visible:ring-1 focus-visible:ring-zinc-200 focus-visible:ring-offset-4 dark:placeholder:text-zinc-400 dark:focus-visible:ring-zinc-600 dark:focus-visible:ring-offset-zinc-900 sm:h-44"
+            ? cx(
+                video ? "h-14" : "h-[clamp(9rem,30dvh,20rem)] sm:h-44",
+                "mt-4 block w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-relaxed text-inherit outline-none placeholder:text-ink-3 focus-visible:ring-1 focus-visible:ring-zinc-200 focus-visible:ring-offset-4 dark:placeholder:text-zinc-400 dark:focus-visible:ring-zinc-600 dark:focus-visible:ring-offset-zinc-900",
+              )
             : `${inputClass} mt-1.5 resize-y`}
         />
         {audience === "members" && (
@@ -377,7 +395,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
         )}
         {photos.length > 0 ? !video && (
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <Btn variant="brand" size="sm" onClick={writeCaption} loading={writing} disabled={aiOff || Boolean(problem) || preparing}>
+            <Btn variant="brand" size="sm" onClick={writeCaption} loading={writing} disabled={aiOff || problem || preparing}>
               {!writing && <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
               {caption.trim() ? "Write it for me" : "Write a caption"}
             </Btn>
@@ -406,7 +424,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
               <ImagePlus className="h-4 w-4" aria-hidden="true" />
               {videoEnabled ? "Add photos or video" : "Add photos"}
             </Btn>
-            <span className="text-[12px] text-ink-3 dark:text-zinc-400">{videoEnabled ? `Up to ${MAX_PHOTOS} photos or 1 MP4 · 90 sec, 100 MB max` : `Optional · up to ${MAX_PHOTOS}`}</span>
+            <span className="text-[12px] text-ink-3 dark:text-zinc-400">{videoEnabled ? `Up to ${MAX_PHOTOS} photos or 1 MP4 · ${MAX_VIDEO_SECONDS} sec, 100 MB max` : `Optional · up to ${MAX_PHOTOS}`}</span>
           </div>
         )}
         {tags.length > 0 && (
@@ -441,7 +459,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
         }}
       />
       {photos.length > 0 && (
-        <Surface className="p-4 sm:p-5">
+        <Surface className={video ? "!p-3 ring-1 ring-dashline dark:ring-zinc-700" : "p-4 sm:p-5"}>
           <div
             onDragOver={(e) => {
               if (dragFrom === null) e.preventDefault();
@@ -449,7 +467,14 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             onDrop={(e) => dragFrom === null && onDrop(e)}
           >
             {current?.video ? (
-              <VideoStage photo={current} onRemove={() => remove(current.key)} />
+              <VideoStage
+                key={current.key}
+                photo={current}
+                draft={status === "draft"}
+                onRetry={() => retry(current)}
+                onRemove={() => remove(current.key)}
+                onDescribe={(text) => setAlt(current.key, text)}
+              />
             ) : (
               <>
                 {current && <FocalStage photo={current} aspect={aspect} onFocal={(x, y) => setFocal(current.key, x, y)} />}
@@ -507,10 +532,10 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
               </>
             )}
 
-            {current && (
+            {current && !current.video && (
               <label className="mt-4 block">
                 <span className="flex items-center gap-2 text-[13px] font-medium">
-                  {video ? "Video description" : `Describe photo ${selected + 1} for people who can't see it`}
+                  {`Describe photo ${selected + 1} for people who can't see it`}
                   {current.altSuggested && (
                     <Pill tone="brand">
                       <Sparkles className="h-3 w-3" aria-hidden="true" /> Suggested
@@ -522,7 +547,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                   maxLength={500}
                   value={current.altText}
                   onChange={(e) => setAlt(current.key, e.target.value)}
-                  placeholder={video ? "Describe the action and any important sounds" : photoState(current) === "ready" && !aiOff ? "Writing a description…" : "A person laughing on a beach at sunset"}
+                  placeholder={photoState(current) === "ready" && !aiOff ? "Writing a description…" : "A person laughing on a beach at sunset"}
                   className={`${inputClass} mt-1.5 resize-none`}
                 />
               </label>
@@ -575,10 +600,10 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
           <ErrorNote message={error.message} upgrade={error.upgrade} />
         </div>
       )}
-      {(problem || preparing) && photos.length > 0 && (
+      {!video && (problem || preparing) && photos.length > 0 && (
         <p className="mb-3 flex items-center gap-1.5 text-[12.5px] text-ink-3 dark:text-zinc-400">
           {problem ? <TriangleAlert className="h-3.5 w-3.5 text-coral-d dark:text-coral" aria-hidden="true" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-          {problem ?? (video ? "Preparing your video…" : "Preparing your photos…")}
+          {photoProblem ?? "Preparing your photos…"}
         </p>
       )}
 
@@ -607,7 +632,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       )}
       <div className={cx("flex flex-wrap items-center gap-2", dialog && "justify-end")}>
         {live ? (
-          <Btn onClick={() => save(status)} loading={saving === status} disabled={preparing || Boolean(problem)}>
+          <Btn onClick={() => save(status)} loading={saving === status} disabled={preparing || problem}>
             Save changes
           </Btn>
         ) : (
@@ -615,7 +640,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             <Btn
               onClick={() => save(scheduling ? "scheduled" : "published")}
               loading={saving === (scheduling ? "scheduled" : "published")}
-              disabled={preparing || Boolean(problem) || (scheduling && capped) || Boolean(saving)}
+              disabled={preparing || problem || (scheduling && capped) || Boolean(saving)}
               className={dialog ? "order-last min-h-11 min-w-24" : ""}
             >
               {scheduling ? "Schedule" : "Post now"}
@@ -629,7 +654,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                 <Btn
                   variant="soft"
                   onClick={() => setScheduling(true)}
-                  disabled={Boolean(saving) || Boolean(problem)}
+                  disabled={Boolean(saving) || problem}
                   title="Schedule"
                   className={dialog ? "min-h-11 !px-3" : ""}
                 >
@@ -786,33 +811,6 @@ function SettingRow({ icon, label, value, children }: { icon: ReactNode; label: 
         {children}
       </div>
     </details>
-  );
-}
-
-function VideoStage({ photo, onRemove }: { photo: ComposerPhoto; onRemove: () => void }) {
-  const state = photoState(photo);
-  const url = photo.media?.urls.playback;
-  const poster = photoSrc(photo, "w1080");
-  return (
-    <div className="space-y-2">
-      {url && state === "ready" && (
-        <video className="max-h-[45dvh] w-full rounded-lg bg-black" controls playsInline preload="metadata"
-          src={mediaUrl(url)} poster={poster ? mediaUrl(poster) : undefined} aria-label={photo.altText || "Video preview"} />
-      )}
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <span role="status">
-          {state === "uploading" && `Uploading video · ${Math.round(photo.progress * 100)}%`}
-          {state === "preparing" && "Compressing video and checking frames…"}
-          {state === "held" && "Video awaiting review"}
-          {state === "ready" && "Video ready"}
-          {state === "failed" && (photo.error || photo.media?.error || "This video couldn't be used.")}
-        </span>
-        <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-black/5"
-          aria-label="Remove video" title="Remove video" onClick={onRemove}>
-          <Trash2 size={18} aria-hidden="true" />
-        </button>
-      </div>
-    </div>
   );
 }
 
