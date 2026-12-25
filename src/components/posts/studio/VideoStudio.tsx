@@ -60,7 +60,7 @@ export default function VideoStudio(props: Props) {
           <Modal open={confirm} onClose={() => setConfirm(false)} title="Leave Studio?" layer="z-[140]"
             footer={<><Btn variant="ghost" onClick={() => setConfirm(false)}>Keep editing</Btn>
               <Btn variant="danger" onClick={props.onClose}>Discard edits</Btn></>}>
-            The timeline and any unfinished export will be lost.
+            Leaving discards the timeline and any export you haven't downloaded.
           </Modal>
         </DialogPanel>
       </div>
@@ -187,6 +187,8 @@ function Editor({ config, dirty, onAttach }: {
 
   async function render() {
     if (busy || !duration || duration > maxTicks) return;
+    const wasDirty = dirty.current;
+    dirty.current = true;
     play(false);
     setError("");
     setProgress(0);
@@ -195,8 +197,10 @@ function Editor({ config, dirty, onAttach }: {
     try {
       const { renderMovie } = await import("./export");
       const file = await renderMovie(scenes, template, controller.signal, setProgress);
-      if (!controller.signal.aborted) setResult({ file, url: URL.createObjectURL(file) });
+      controller.signal.throwIfAborted();
+      setResult({ file, url: URL.createObjectURL(file) });
     } catch (e) {
+      dirty.current = wasDirty;
       if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Export failed. Try a shorter video.");
     } finally {
       setProgress(null);
