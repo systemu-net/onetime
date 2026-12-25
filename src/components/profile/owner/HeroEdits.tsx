@@ -3,6 +3,8 @@
 // one saves on its own as you go (see useProfileSaver), except the address,
 // which is saved with a button (HandleEditor).
 import { deleteAvatarApi, updateAvatarApi } from "@/apis/authentication";
+import { Btn, Modal } from "@/components/copilot/ui";
+import PhotoChoices from "@/components/posts/studio/PhotoChoices";
 import { invalidateUserCache } from "@/utils/userCache";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { ArrowDown, ArrowUp, Camera, Globe, Images, Loader2, MapPin, Palette, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -316,13 +318,26 @@ export function AvatarEdit() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [candidate, setCandidate] = useState<{ file: File; url: string }>();
+  useEffect(() => () => {
+    if (candidate) URL.revokeObjectURL(candidate.url);
+  }, [candidate]);
 
   const fail = (message: string) => save("photo", async () => Promise.reject(new Error(message))).catch(() => {});
 
-  const upload = async (file: File | undefined) => {
+  const choose = (file: File | undefined) => {
     if (input.current) input.current.value = "";
     if (!file) return;
     if (!file.type.startsWith("image/")) return fail("Choose a photo: JPG, PNG, WebP or HEIC.");
+    if (file.size > MAX_PHOTO) return fail("That photo is over 5 MB. Choose a smaller one.");
+    if (["image/jpeg", "image/webp", "image/png"].includes(file.type)) {
+      setCandidate({ file, url: URL.createObjectURL(file) });
+    } else {
+      void upload(file);
+    }
+  };
+
+  const upload = async (file: File) => {
     if (file.size > MAX_PHOTO) return fail("That photo is over 5 MB. Choose a smaller one.");
     setBusy(true);
     try {
@@ -358,7 +373,16 @@ export function AvatarEdit() {
 
   return (
     <>
-      <input ref={input} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(event) => void upload(event.target.files?.[0])} />
+      <input ref={input} type="file" accept="image/*" className="sr-only" tabIndex={-1} disabled={busy} onChange={(event) => choose(event.target.files?.[0])} />
+      {candidate && (
+        <Modal open title="Your profile photo" onClose={() => setCandidate(undefined)} layer="z-[130]"
+          footer={<Btn variant="ghost" onClick={() => setCandidate(undefined)}>Cancel</Btn>}>
+          <PhotoChoices avatar url={candidate.url} onChoose={file => {
+            setCandidate(undefined);
+            void upload(file ?? candidate.file);
+          }} />
+        </Modal>
+      )}
       <Menu as="div" className="tlp-avatar-edit" data-owner>
         <MenuButton className="tlp-avatar-edit-btn" aria-label="Change your photo" aria-busy={busy || undefined}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}

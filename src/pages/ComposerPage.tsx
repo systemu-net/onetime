@@ -6,6 +6,7 @@
 import { listTiers } from "@/apis/memberships";
 import { createPost, describePhotos, getPost, PostApiError, PHOTO_ACCEPT, suggestCaption, updatePost } from "@/apis/posts";
 import { VideoStage } from "@/components/posts/composer/VideoStage";
+import { selectionError } from "@/components/posts/studio/timeline";
 import { MAX_VIDEO_SECONDS, VIDEO_ACCEPT } from "@/components/posts/video";
 import MainLayout from "@/components/layouts/MainLayout";
 import { cx, inputClass } from "@/components/copilot/classes";
@@ -28,6 +29,7 @@ import { useCookies } from "react-cookie";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 const VideoStudio = lazy(() => import("@/components/posts/studio/VideoStudio"));
+const MadeForYou = lazy(() => import("@/components/posts/studio/MadeForYou"));
 const CAPTION_LIMIT = 2200;
 const ASPECTS: { value: PostAspect; label: string; ratio: string }[] = [
   { value: "4:5", label: "Portrait", ratio: "4 / 5" },
@@ -89,6 +91,10 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const captionId = dialog ? editorId : "caption";
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [studio, setStudio] = useState(false);
+  const [mixed, setMixed] = useState<File[]>();
+  const previousMix = useRef<File[]>();
+  const [dismissed, setDismissed] = useState("");
+  const previousAspect = useRef<PostAspect>("4:5");
   const [cookies] = useCookies(["token", "plan"]);
   const owner = useOptionalOwnerPage();
   const profile = dialog ? owner?.payload : undefined;
@@ -117,7 +123,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       viewport.removeEventListener("scroll", resize);
     };
   }, []);
-  const { photos, add, retry, remove, move, setAlt, setFocal, load, discardUnposted } = usePhotoUploads(token, videoEnabled);
+  const { photos, add, retry, remove, move, setAlt, setSubject, setFocal, load, discardUnposted, replaceMedia, discardReplaced } = usePhotoUploads(token, videoEnabled);
   const video = photos[0]?.video;
 
   const [editing, setEditing] = useState<StudioPost | null>(null);
@@ -198,15 +204,17 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
     if (waiting.length === 0) return;
     waiting.forEach((p) => described.current.add(p.media!.id));
     describePhotos(token, waiting.map((p) => p.media!.id))
-      .then(({ alt_texts, available }) => {
+      .then(({ alt_texts, subjects, available }) => {
         if (!available) setAiOff(true);
         waiting.forEach((p) => {
           const text = alt_texts[String(p.media!.id)];
+          const subject = subjects?.[String(p.media!.id)];
+          if (subject) setSubject(p.key, subject);
           if (text) setAlt(p.key, text, true);
         });
       })
       .catch(() => {});
-  }, [photos, token, aiOff, setAlt]);
+  }, [photos, token, aiOff, setAlt, setSubject]);
 
   useEffect(() => {
     if (selected > photos.length - 1) setSelected(Math.max(0, photos.length - 1));
@@ -225,7 +233,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       : null;
   // Keep the reload warning through the save request. A successful save
   // unmounts the composer and removes the listener.
-  const unsavedVideo = video && !photos[0].attached;
+  const unsavedVideo = Boolean(mixed || (video && !photos[0].attached));
   useEffect(() => {
     if (!unsavedVideo) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -237,6 +245,10 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   }, [unsavedVideo]);
 
   const current: ComposerPhoto | undefined = photos[selected];
+  const selection = photos.map(p => p.key).join(":");
+  const suggest = mixed || (selection && selection !== dismissed && uploadsEnabled && !preparing && !problem &&
+    photos.every(p => p.file && !p.studioExport && !p.attached && (!p.video || !p.originals) &&
+      ["image/png", "image/jpeg", "image/webp", VIDEO_ACCEPT].includes(p.file.type)));
   const status: PostStatus = editing?.status ?? "draft";
   const live = status === "published" || status === "archived";
   // The plan's cap on posts waiting to go out (Free: 10). Moving a post
@@ -246,9 +258,31 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
 
   const onFiles = (files: FileList | null) => {
     if (!uploadsEnabled || !files?.length) return;
+    const batch = Array.from(files);
+    if (videoEnabled && !photos.length && batch.length > 1 && batch.some(f => f.type === VIDEO_ACCEPT)) {
+      const issue = selectionError([], batch);
+      setNotice(issue);
+      if (!issue) setMixed(batch);
+      return;
+    }
     const message = add(files);
     setNotice(message);
     if (photos.length === 0) setSelected(0);
+  };
+
+  const applySuggestion = (file: File) => {
+    const movie = file.type === VIDEO_ACCEPT;
+    if (saving || !uploadsEnabled || (movie && !videoEnabled)) return "Uploads are unavailable.";
+    const issue = mixed ? add([file], true) : replaceMedia(file, movie ? photos.map(p => p.key) : [current.key]);
+    if (issue) return issue;
+    if (movie) {
+      previousMix.current = mixed;
+      previousAspect.current = aspect;
+      setAspect("9:16");
+      setSelected(0);
+      setMixed(undefined);
+    }
+    setNotice(null);
   };
 
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
@@ -280,7 +314,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   };
 
   const save = async (target: PostStatus) => {
-    if (saving || confirmDiscard || studio) return;
+    if (saving || confirmDiscard || studio || mixed) return;
     setError(null);
     setShowEmptyError(empty);
     if (empty) return;
@@ -309,6 +343,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
       setSaving(null);
       return;
     }
+    discardReplaced();
     onSaved(post);
   };
 
@@ -318,7 +353,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
     onClose();
   };
 
-  const dirty = !empty || scheduling || askSupport || showCount || commentsMode !== "everyone" ||
+  const dirty = mixed || !empty || scheduling || askSupport || showCount || commentsMode !== "everyone" ||
     audience !== (membersOnly ? "members" : "public") || minTierId !== null || Boolean(publicPreview.trim());
   const cancel = () => {
     if (saving || confirmDiscard || studio) return;
@@ -345,7 +380,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             </div>
           )}
           <label htmlFor={captionId} className={dialog ? "sr-only" : "text-[13px] font-medium"}>
-            {photos.length ? "Caption" : "Post text"}
+            {photos.length || mixed ? "Caption" : "Post text"}
           </label>
           <span className={cx("shrink-0 font-mono text-[11px]", caption.length > CAPTION_LIMIT ? "text-coral-d dark:text-coral" : "text-ink-3 dark:text-zinc-400")}>
             {caption.length}/{CAPTION_LIMIT}
@@ -354,13 +389,13 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
         <textarea
           id={captionId}
           data-autofocus={dialog || undefined}
-          rows={video ? 2 : photos.length ? 5 : 8}
+          rows={mixed || photos.length ? 3 : 8}
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
           placeholder="What would you like to share?"
           className={dialog
             ? cx(
-                video ? "h-14" : "h-[clamp(9rem,30dvh,20rem)] sm:h-44",
+                mixed || photos.length ? "h-16" : "h-[clamp(9rem,30dvh,20rem)] sm:h-44",
                 "mt-4 block w-full resize-none border-0 bg-transparent p-0 text-[17px] leading-relaxed text-inherit outline-none placeholder:text-ink-3 focus-visible:ring-1 focus-visible:ring-zinc-200 focus-visible:ring-offset-4 dark:placeholder:text-zinc-400 dark:focus-visible:ring-zinc-600 dark:focus-visible:ring-offset-zinc-900",
               )
             : `${inputClass} mt-1.5 resize-y`}
@@ -410,7 +445,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                   : "Uses one AI run. Your words, if any, guide it."}
             </span>
           </div>
-        ) : uploadsEnabled && (
+        ) : uploadsEnabled && !mixed && (
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -425,12 +460,12 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
           >
             <Btn variant="soft" size="sm" onClick={() => fileInput.current?.click()}>
               <ImagePlus className="h-4 w-4" aria-hidden="true" />
-              {videoEnabled ? "Add photos or video" : "Add photos"}
+              {videoEnabled ? "Add photos or videos" : "Add photos"}
             </Btn>
-            <span className="text-[12px] text-ink-3 dark:text-zinc-400">{videoEnabled ? `Up to ${MAX_PHOTOS} photos or 1 MP4 · ${MAX_VIDEO_SECONDS} sec, 100 MB max` : `Optional · up to ${MAX_PHOTOS}`}</span>
+            <span className="text-[12px] text-ink-3 dark:text-zinc-400">{videoEnabled ? `Up to ${MAX_PHOTOS} clips · MP4 posts up to ${MAX_VIDEO_SECONDS}s, 100 MB` : `Optional · up to ${MAX_PHOTOS}`}</span>
           </div>
         )}
-        {!photos.length && (
+        {!photos.length && !mixed && (
           <div className="mt-3">
             <Btn variant="brand" size="sm" disabled={Boolean(saving) || loadingPost} onClick={() => setStudio(true)}>
               <Clapperboard size={16} /> Open thin.ly Studio
@@ -439,7 +474,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
               <Suspense fallback={<span role="status"> Loading Studio...</span>}>
                 <VideoStudio token={token} onClose={() => setStudio(false)}
                   onAttach={videoEnabled && uploadsEnabled ? (file) => {
-                    const error = add([file]);
+                    const error = add([file], true);
                     if (error) return error;
                     setAspect("9:16");
                     setSelected(0);
@@ -481,6 +516,25 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
           e.target.value = "";
         }}
       />
+      {current && (current.originals || (current.studioExport && previousMix.current)) && (
+        <Btn variant="soft" size="sm" disabled={Boolean(saving)} onClick={() => {
+          remove(current.key, true);
+          if (current.video) setAspect(previousAspect.current);
+          if (previousMix.current) {
+            setMixed(previousMix.current);
+            previousMix.current = undefined;
+          }
+        }}>
+          {current.video ? "Restore original media" : "Restore original photo"}
+        </Btn>
+      )}
+      {suggest && (
+        <Suspense fallback={<span role="status">Preparing suggestions...</span>}>
+          <MadeForYou key={selection} token={token} photos={photos} selected={selected} mixed={mixed}
+            canPost={videoEnabled && uploadsEnabled} disabled={Boolean(saving)} onUse={applySuggestion}
+            onDismiss={() => { setDismissed(selection); setMixed(undefined); }} />
+        </Suspense>
+      )}
       {photos.length > 0 && (
         <Surface className={video ? "!p-3 ring-1 ring-dashline dark:ring-zinc-700" : "p-4 sm:p-5"}>
           <div
@@ -495,7 +549,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                 photo={current}
                 draft={status === "draft"}
                 onRetry={() => retry(current)}
-                onRemove={() => remove(current.key)}
+                onRemove={() => { previousMix.current = undefined; remove(current.key); }}
                 onDescribe={(text) => setAlt(current.key, text)}
               />
             ) : (
@@ -653,7 +707,9 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
           {capped ? "." : null}
         </p>
       )}
-      <div className={cx("flex flex-wrap items-center gap-2", dialog && "justify-end")}>
+      {mixed ? (
+        <Btn variant="ghost" onClick={() => setMixed(undefined)}>Discard video draft</Btn>
+      ) : <div className={cx("flex flex-wrap items-center gap-2", dialog && "justify-end")}>
         {live ? (
           <Btn onClick={() => save(status)} loading={saving === status} disabled={preparing || problem}>
             Save changes
@@ -702,7 +758,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             Cancel
           </Btn>
         )}
-      </div>
+      </div>}
     </>
   );
 

@@ -3,11 +3,15 @@ export type Template = {
   name: string;
   titles: string[];
   closing: string;
+  tagline?: string;
   destination: string;
   example?: string;
   qr: string[];
 };
-export type StudioConfig = { can_post: boolean; max_seconds: number; templates: Template[] };
+export type StudioConfig = {
+  can_post: boolean; max_seconds: number; templates: Template[];
+  automatic?: { title: string; closing: string; outro: boolean };
+};
 
 // Integer tenths keep the trim sliders, clock and 30 fps frame boundaries aligned.
 export const FPS = 30;
@@ -29,6 +33,7 @@ export type Clip = {
   muted: boolean;
   fit: boolean;
   top: boolean;
+  automatic?: boolean;
 };
 
 export function graphics(template: Template): Clip[] {
@@ -38,7 +43,7 @@ export function graphics(template: Template): Clip[] {
   }));
 }
 
-export type Scene = { clip: Clip | null; title: string; offset: number; ticks: number };
+export type Scene = { clip: Clip | null; title: string; offset: number; ticks: number; tagline?: string };
 export function scenesFor(clips: Clip[], template: Template, closing: string, outro: boolean): Scene[] {
   let offset = 0;
   const scenes: Scene[] = clips.map(clip => {
@@ -48,7 +53,10 @@ export function scenesFor(clips: Clip[], template: Template, closing: string, ou
     offset += ticks;
     return scene;
   });
-  if (outro && clips.length) scenes.push({ clip: null, ticks: END_TICKS, offset, title: closing });
+  if (outro && clips.length) {
+    const tagline = template.id === "promo" ? template.tagline : undefined;
+    scenes.push({ clip: null, ticks: tagline ? 50 : END_TICKS, offset, title: closing, tagline });
+  }
   return scenes;
 }
 

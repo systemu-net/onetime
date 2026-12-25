@@ -1,4 +1,5 @@
 import type { Scene, Template } from "./timeline";
+import { blackHole } from "./blackHole";
 import logoUrl from "@/assets/brand/thinly-logo.svg";
 
 export const WIDTH = 720;
@@ -30,25 +31,51 @@ function lines(ctx: Context, title: string, center: boolean, y: number, size: nu
   rows.forEach((row, i) => ctx.fillText(row, center ? WIDTH / 2 : 56, y + (i - (rows.length - 1) / 2) * size * 1.09, 584));
 }
 
-function drawQr(ctx: Context, rows: string[]) {
-  const scale = Math.floor(316 / (rows.length + 8));
+function promoHeadline(ctx: Context, tagline: string, time: number) {
+  const [lead, ...rest] = tagline.split(/(?<=\.)\s+/);
+  const settle = (delay: number) => (1 - Math.max(0, Math.min(1, (time - delay) / 4))) ** 3;
+  ctx.fillStyle = "#ffac79";
+  lines(ctx, lead, true, 221 + 16 * settle(0), 86);
+  ctx.fillStyle = "#ffffff";
+  lines(ctx, rest.join(" "), true, 337 + 20 * settle(2), 64);
+}
+
+function drawQr(ctx: Context, rows: string[], promo: boolean) {
+  const scale = Math.floor((promo ? 266 : 316) / (rows.length + 8));
   const side = (rows.length + 8) * scale;
   const x = Math.round((WIDTH - side) / 2);
+  const y = promo ? Math.round(716 - side / 2) : 625;
   ctx.fillStyle = "#fff";
-  ctx.fillRect(x, 625, side, side);
+  ctx.fillRect(x, y, side, side);
   ctx.fillStyle = "#121216";
   rows.forEach((row, r) => {
     for (let c = 0; c < row.length; c++) {
-      if (row[c] === "1") ctx.fillRect(x + (4 + c) * scale, 625 + (r + 4) * scale, scale, scale);
+      if (row[c] === "1") ctx.fillRect(x + (4 + c) * scale, y + (r + 4) * scale, scale, scale);
     }
   });
 }
+
+// A low-resolution wash of the same shot behind fitted footage keeps the
+// whole landscape frame visible without a full-size blur for every frame.
+const backdrop = document.createElement("canvas");
+backdrop.width = 12;
+backdrop.height = 22;
 
 function media(ctx: Context, image: Picture, scene: Scene, progress: number) {
   const w = image instanceof HTMLVideoElement ? image.videoWidth : image.width;
   const h = image instanceof HTMLVideoElement ? image.videoHeight : image.height;
   if (!w || !h) return;
   const fit = scene.clip?.fit;
+  if (fit && scene.clip?.automatic) {
+    const back = backdrop.getContext("2d")!;
+    back.fillStyle = "#121219";
+    back.fillRect(0, 0, backdrop.width, backdrop.height);
+    back.drawImage(image, 0, 0, backdrop.width, backdrop.height);
+    ctx.save();
+    ctx.globalAlpha = 0.48;
+    ctx.drawImage(backdrop, 0, 0, WIDTH, HEIGHT);
+    ctx.restore();
+  }
   const scale = fit ? Math.min(WIDTH / w, HEIGHT / h) :
     Math.max(WIDTH / w, HEIGHT / h) * (scene.clip?.kind === "image" ? 1 + progress * 0.07 : 1);
   ctx.drawImage(image, (WIDTH - scale * w) / 2, (HEIGHT - scale * h) / 2, w * scale, h * scale);
@@ -56,9 +83,14 @@ function media(ctx: Context, image: Picture, scene: Scene, progress: number) {
 
 // An animated example profile, without fetching any personal media or statistics.
 function promoPage(ctx: Context, example: string, focus: number, progress: number) {
+  const pull = Math.max(0, (progress - 0.79) / 0.21) ** 2;
+  const scale = 0.8 * (1 - pull);
+  const enter = (1 - Math.min(1, progress * 5)) ** 2;
   ctx.save();
-  ctx.translate(86, 595 + 45 * (1 - Math.min(1, progress * 5)) ** 2);
-  ctx.rotate((progress - 0.5) * 0.06);
+  ctx.translate(360, 1013 - 399 * pull + 32 * enter);
+  ctx.rotate(-0.75 * pull);
+  ctx.scale(scale, scale);
+  ctx.translate(-270, -216);
   const box = (x: number, y: number, w: number, h: number, color: string) => {
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -94,31 +126,37 @@ export function drawFrame(ctx: Context, template: Template, scene: Scene, index:
   const enter = (1 - Math.min(time / 3, 1)) ** 3;
   const promo = template.id === "promo";
   const graphic = !clip || clip.kind === "graphic";
-  const paper = promo && graphic && (!clip || index % 2 === 0);
-  const ink = paper ? "#121219" : "#ffffff";
+  const ink = "#ffffff";
   const accent = promo ? "#ff794e" : "#c0ff71";
   ctx.save();
-  ctx.fillStyle = paper ? "#f6f2ff" : "#121219";
+  ctx.fillStyle = promo && graphic ? "#05040b" : "#121219";
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   if (graphic) {
-    // Offset print bands move across the edge, outside the text and QR area.
-    for (let i = 0; i < 5; i++) {
-      ctx.fillStyle = [accent, "#ffca52", "#f64b84", "#8957ff", "#34b2fb"][i];
-      ctx.fillRect(0, 1120 + i * 30, WIDTH * (0.46 + progress * 0.52) + 45 * i, 32);
+    if (promo) {
+      blackHole(ctx, (scene.offset + time) / 10, !clip);
+      if (logo.naturalWidth) ctx.drawImage(logo, 230, 64 + 12 * enter, 260, 85);
+    } else {
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = [accent, "#ffca52", "#f64b84", "#8957ff", "#34b2fb"][i];
+        ctx.fillRect(0, 1120 + i * 30, WIDTH * (0.46 + progress * 0.52) + 45 * i, 32);
+      }
+      if (logo.naturalWidth) ctx.drawImage(logo, 190, 126 + 25 * enter, 340, 111);
     }
-    if (logo.naturalWidth) ctx.drawImage(logo, 190, 126 + 25 * enter, 340, 111);
     ctx.fillStyle = ink;
     if (!clip) {
-      lines(ctx, title, true, 442 + 30 * enter, 69);
-      drawQr(ctx, template.qr);
+      if (scene.tagline) promoHeadline(ctx, scene.tagline, time);
+      else lines(ctx, title, true, (promo ? 295 : 442) + 30 * enter, 69);
+      drawQr(ctx, template.qr, promo);
       ctx.fillStyle = ink;
+      if (scene.tagline) lines(ctx, title, true, 1028, 40);
       ctx.font = "700 37px Rubik, sans-serif";
-      ctx.fillText(template.destination, 360, 995, 610);
+      if (promo) ctx.fillStyle = "#ffac79";
+      ctx.fillText(template.destination, 360, scene.tagline ? 1128 : 995, 610);
     } else if (promo && template.example) {
-      lines(ctx, title, true, 406 + 36 * enter, 76);
+      lines(ctx, title, true, 284 + 16 * enter, 66);
       promoPage(ctx, template.example, clip.titleIndex, progress);
     } else {
-      ctx.fillStyle = paper ? "#6230e7" : accent;
+      ctx.fillStyle = accent;
       ctx.font = "bold 46px monospace";
       ctx.textAlign = "center";
       ctx.fillText(String(index + 1).padStart(2, "0") + " / BUILD LOG", 360, 454);
@@ -142,6 +180,14 @@ export function drawFrame(ctx: Context, template: Template, scene: Scene, index:
       lines(ctx, title, false, y + 24 * enter, 67);
     }
     if (promo && logo.naturalWidth) ctx.drawImage(logo, 54, clip.top ? 980 : 90, 202, 66);
+    if (clip.automatic) {
+      const fade = Math.min(index ? time : ticks, ticks - time);
+      if (fade < 1.5) {
+        ctx.globalAlpha = Math.max(0, 1 - fade / 1.5);
+        ctx.fillStyle = "#121219";
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      }
+    }
   }
   ctx.restore();
 }

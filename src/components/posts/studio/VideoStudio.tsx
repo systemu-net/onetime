@@ -16,16 +16,18 @@ import {
 } from "./timeline";
 import "./studio.css";
 
-type Props = { token: string; onClose: () => void; onAttach?: (movie: File) => string | void };
+export type StudioDraft = { config: StudioConfig; clips: Clip[]; closing: string; outro: boolean };
+type Props = { token: string; onClose: () => void; onAttach?: (movie: File) => string | void; draft?: StudioDraft };
 
 export default function VideoStudio(props: Props) {
-  const [config, setConfig] = useState<StudioConfig>();
+  const [config, setConfig] = useState<StudioConfig | undefined>(props.draft?.config);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
   const [confirm, setConfirm] = useState(false);
   const dirty = useRef(false);
 
   useEffect(() => {
+    if (props.draft) return;
     const controller = new AbortController();
     const { signal } = controller;
     setFailed(false);
@@ -36,7 +38,7 @@ export default function VideoStudio(props: Props) {
       })
       .catch(() => { if (!signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [props.token, attempt]);
+  }, [props.token, attempt, props.draft]);
 
   const close = () => dirty.current ? setConfirm(true) : props.onClose();
   return (
@@ -51,7 +53,7 @@ export default function VideoStudio(props: Props) {
             <button type="button" title="Close Studio" aria-label="Close Studio" onClick={close}><X /></button>
           </header>
           {config ? (
-            <Editor config={config} dirty={dirty} onAttach={config.can_post ? props.onAttach : undefined} />
+            <Editor config={config} draft={props.draft} dirty={dirty} onAttach={config.can_post ? props.onAttach : undefined} />
           ) : (
             <div className="studio-load" role="status">
               {failed ? <>Couldn't load Studio. <Btn onClick={() => retry(n => n + 1)}>Retry</Btn></> : "Loading Studio..."}
@@ -68,15 +70,16 @@ export default function VideoStudio(props: Props) {
   );
 }
 
-function Editor({ config, dirty, onAttach }: {
+function Editor({ config, dirty, onAttach, draft }: {
   config: StudioConfig;
+  draft?: StudioDraft;
   dirty: { current: boolean };
   onAttach: Props["onAttach"];
 }) {
   const [template, setTemplate] = useState(config.templates[0]);
-  const [clips, setClips] = useState(() => graphics(template));
-  const [closing, setClosing] = useState(template.closing);
-  const [outro, setOutro] = useState(true);
+  const [clips, setClips] = useState(() => draft?.clips ?? graphics(template));
+  const [closing, setClosing] = useState(draft?.closing ?? template.closing);
+  const [outro, setOutro] = useState(draft?.outro ?? true);
   const [tick, seek] = useState(0);
   const [playing, play] = useState(false);
   const [loading, setLoading] = useState(false);

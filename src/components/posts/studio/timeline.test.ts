@@ -33,6 +33,18 @@ test("split respects trimmed start, original title, source, minimum duration and
   assert.equal(movie.end, 35);
 });
 
+test("only the promo closing card gets the tagline and additional scan time", () => {
+  const tagline = "You create. thin.ly takes care of the rest.";
+  const promo = { ...template, id: "promo" as const, tagline };
+  const scenes = scenesFor([movie], promo, "Join today", true);
+  assert.deepEqual(scenes[1], { clip: null, title: "Join today", offset: 25, ticks: 50, tagline });
+  assert.equal(lengthOf(scenes), 75);
+  assert.equal(scenes[0].tagline, undefined);
+  assert.equal(scenesFor([movie], promo, "", false).length, 1);
+  assert.equal(scenesFor([movie], { ...template, tagline }, "", true)[1].tagline, undefined);
+  assert.equal(scenesFor([movie], { ...promo, tagline: undefined }, "", true)[1].ticks, 30);
+});
+
 test("reordering keeps default titles associated with clips, including after a template switch", () => {
   const next = moveClip([{ ...cards[0], text: "" }, cards[1], cards[2]], 1, 2);
   assert.deepEqual(scenesFor(next, template, "", false).map(s => s.title), ["", "Third", "Second"]);
