@@ -22,6 +22,7 @@ import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, use
 import type { RequireAccount } from "@/components/social/comments/CommentsList";
 import type { FollowControl } from "@/components/social/FollowButton";
 import PostPanel from "./PostPanel";
+import { PageReactions, usePostReactions } from "@/components/social/useReactions";
 
 const PHONE = "(max-width: 899px)";
 
@@ -96,6 +97,7 @@ export default function PostViewer({
   onReviewHeld,
 }: Props) {
   const phone = usePhone();
+  const reactions = usePostReactions(token, requireAccount);
   // Posts as this visitor sees them: signing in (say, as a member) starts afresh.
   // Codes are unique across creators, so posts by several share the one cache.
   const cache = useRef({ token, posts: new Map<string, FullPost>() });
@@ -207,24 +209,25 @@ export default function PostViewer({
   const supportingCard = supporting ? supportOf(supporting) : null;
 
   const panel = (item: FullPost, index: number, inline: boolean) => (
-    <PostPanel
-      key={item.code}
-      post={item}
-      handle={handleOf(item.code)}
-      support={supportOf(item)}
-      accent={accent}
-      priority={index === 0}
-      inline={inline}
-      token={token}
-      onSupport={setSupporting}
-      onSignIn={token ? undefined : onSignIn}
-      ownerView={ownerView || item.viewer?.owner === true}
-      ownerActions={ownerActions}
-      requireAccount={requireAccount}
-      follow={followFor ? followFor(item) : follow}
-      focusComment={item.code === code ? focusComment : null}
-      onReviewHeld={onReviewHeld}
-    />
+    <PageReactions.Provider value={reactions} key={item.code}>
+      <PostPanel
+        post={item}
+        handle={handleOf(item.code)}
+        support={supportOf(item)}
+        accent={accent}
+        priority={index === 0}
+        inline={inline}
+        token={token}
+        onSupport={setSupporting}
+        onSignIn={token ? undefined : onSignIn}
+        ownerView={ownerView || item.viewer?.owner === true}
+        ownerActions={ownerActions}
+        requireAccount={requireAccount}
+        follow={followFor ? followFor(item) : follow}
+        focusComment={item.code === code ? focusComment : null}
+        onReviewHeld={onReviewHeld}
+      />
+    </PageReactions.Provider>
   );
 
   return (

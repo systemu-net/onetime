@@ -2,12 +2,12 @@
 // screen, settled with the server one request at a time, rolled back with a
 // notice if it fails. Signed out, the first tap opens the sign-in sheet and
 // the like or save follows once they're in.
-import { likePost, savePost } from "@/apis/social";
+import { savePost } from "@/apis/social";
 import type { FullPost } from "@/types/posts";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import type { RequireAccount } from "./comments/CommentsList";
 import { socialError, toast } from "./toast";
-import { shownCount } from "./toggleQueue";
+import { usePostReactions } from "./useReactions";
 import { useToggle } from "./useToggle";
 
 export function usePostEngagement({
@@ -23,13 +23,11 @@ export function usePostEngagement({
 }) {
   const tokenRef = useRef(token);
   if (token) tokenRef.current = token;
-  const serverLiked = post.viewer?.liked ?? false;
-  const [counted, setCounted] = useState({ count: post.likes_count, liked: serverLiked });
-  useEffect(() => setCounted({ count: post.likes_count, liked: serverLiked }), [post.likes_count, serverLiked]);
-
-  const [liked, like] = useToggle(serverLiked, (on) => likePost(tokenRef.current ?? "", handle, post.code, on), {
-    onSettled: (result) => setCounted({ count: result.likes_count, liked: result.liked }),
-    onError: (error) => toast(socialError(error, "That like didn't go through. Try again.")),
+  const forPost = usePostReactions(token, requireAccount);
+  const control = forPost(handle, post.code, {
+    reaction: post.viewer?.reaction ?? (post.viewer?.liked ? "heart" : null),
+    likes_count: post.likes_count,
+    reaction_counts: post.reaction_counts ?? { heart: post.likes_count },
   });
   const [saved, save] = useToggle(post.viewer?.saved ?? false, (on) => savePost(tokenRef.current ?? "", handle, post.code, on), {
     onError: (error) => toast(socialError(error, "That didn't save. Try again.")),
@@ -45,11 +43,9 @@ export function usePostEngagement({
   };
 
   return {
-    liked,
-    likes: shownCount(counted.count, counted.liked, liked),
-    toggleLike: () => withAccount("to like posts", () => like.toggle()),
-    /** A double-tap: only ever likes. */
-    likeOnce: () => withAccount("to like posts", () => like.set(true)),
+    control,
+    // A double tap never undoes or replaces a deliberate reaction.
+    likeOnce: () => { if (!control.reaction) control.choose("heart"); },
     saved,
     toggleSave: () => withAccount("to save posts", () => save.toggle()),
   };

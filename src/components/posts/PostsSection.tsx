@@ -8,11 +8,13 @@
 import { fetchGridPage, fetchHighlight, mediaUrl } from "@/apis/posts";
 import { formatCount } from "@/components/profile/format";
 import { useOptionalOwnerPage } from "@/components/profile/owner/ownerContext";
+import { ReactionPicker } from "@/components/social/ReactionPicker";
+import { PageReactions } from "@/components/social/useReactions";
 import { postPath } from "@/routes";
 import { fullDate } from "@/utils/timeAgo";
 import type { GridPage, Highlight, PostTile } from "@/types/posts";
 import { Crown, FileText, Grid3X3, Heart, Images, List, Lock, MessageCircle, Pin, Play } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import "./posts.css";
 import "@/components/social/social.css";
@@ -28,12 +30,14 @@ export function Tile({
   eager,
   by,
   to,
+  quickReact = false,
 }: {
   handle: string;
   tile: PostTile;
   eager: boolean;
   by?: string;
   to?: string;
+  quickReact?: boolean;
 }) {
   const publicView = useOptionalOwnerPage()?.preview;
   const cover = tile.cover;
@@ -93,7 +97,7 @@ export function Tile({
         </span>
       )}
       {/* Photo counts appear on hover; text posts keep theirs in the footer. */}
-      {(counts || by) && (
+      {!quickReact && (counts || by) && (
         <span className="tlp-tile-counts" aria-hidden>
           {counts && (
             <>
@@ -201,6 +205,7 @@ export default function PostsSection({
   token?: string;
   owner?: PostsOwnerTools;
 }) {
+  const forPost = useContext(PageReactions);
   const [tiles, setTiles] = useState<PostTile[]>(() => [...first.pinned, ...first.posts]);
   const [cursor, setCursor] = useState<string | null>(first.next_cursor);
   const [loading, setLoading] = useState(false);
@@ -269,16 +274,30 @@ export default function PostsSection({
         <div className="tlp-grid-empty">No posts yet.</div>
       ) : (
         <div className={canRead && reading ? "tlp-reading" : textGrid ? "tlp-grid tlp-grid--text" : "tlp-grid"}>
-          {tiles.map((tile, index) =>
-            owner?.tileActions ? (
+          {tiles.map((tile, index) => {
+            const control = !tile.locked && tile.reaction_counts && forPost?.(handle, tile.code, {
+              reaction: tile.viewer_reaction ?? null,
+              reaction_counts: tile.reaction_counts,
+              likes_count: tile.likes_count ?? 0,
+            });
+            return (
               <div key={tile.code} className="tlp-tile-cell">
-                <Tile handle={handle} tile={tile} eager={index < 6} />
-                {owner.tileActions(tile)}
+                <Tile handle={handle} tile={tile} eager={index < 6} quickReact={!!control} />
+                {owner?.tileActions?.(tile)}
+                {control && (
+                  <div className="tlp-tile-feedback">
+                    <ReactionPicker control={control} tile />
+                    {!!tile.comments_count && (
+                      <span className="tlp-tile-comments">
+                        <MessageCircle size={15} aria-hidden />
+                        {formatCount(tile.comments_count)}<span className="sr-only"> comments</span>
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
-            ) : (
-              <Tile key={tile.code} handle={handle} tile={tile} eager={index < 6} />
-            ),
-          )}
+            );
+          })}
           {loading && Array.from({ length: 3 }).map((_, i) => <div key={`s${i}`} className="tlp-tile tlp-skel" aria-hidden />)}
         </div>
       )}

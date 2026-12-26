@@ -23,3 +23,11 @@ test("gallery covers reserve responsive space even without a photo or owner cont
   });
   assert.ok(sizes.some((size) => /^clamp\([1-9]\d*px,/.test(size) && size.includes("cqi")), "Expected a positive, container-responsive gallery cover height");
 });
+
+test("the gallery header and highlights use the full Posts column", () => {
+  css.walkRules((rule) => {
+    if ([".tlp-profile--gallery .tlp-hero", ".tlp-profile--gallery .tlp-highlights-band"].includes(rule.selector)) {
+      rule.walkDecls(/^(max-)?width$/, (decl) => assert.equal(decl.value, "100%"));
+    }
+  });
+});

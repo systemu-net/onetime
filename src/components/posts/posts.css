@@ -204,7 +204,7 @@
 }
 .tlp-reading .tlp-tile .tlp-tile-text span { display: block; font: 500 16px/1.45 var(--font-sans); }
 .tlp-reading .tlp-tile-badges { right: 18px; }
-.tlp-reading > .tlp-tile:not(:has(.tlp-tile-badges)) .tlp-tile-text { padding-top: 18px; }
+.tlp-reading > .tlp-tile-cell:not(:has(.tlp-tile-owner, .tlp-tile-badges)) > .tlp-tile .tlp-tile-text { padding-top: 18px; }
 
 /* ── The owner's grid: a menu on each tile, drafts and the rest ── */
 .tlp-tile-cell { position: relative; min-width: 0; }
@@ -517,4 +517,40 @@ button.tlp-viewer-avatar { padding: 0; border: 0; cursor: pointer; }
   .tlp-viewer-bar { display: none; }
   .tlp-viewer-media .tlp-carousel { max-height: calc(100vh - 48px); }
   .tlp-viewer-media .tlp-carousel-slide img { max-height: calc(100vh - 48px); }
+}
+
+/* Sibling controls keep the entire photo link usable, including on touch. */
+.tlp-tile-feedback {
+  position: absolute; inset: auto 0 0; z-index: 1; pointer-events: none;
+  display: flex; align-items: center; gap: 4px; padding: 12px 6px 2px;
+  color: white; background: linear-gradient(transparent, rgb(0 0 0 / 62%));
+  font: 600 12px/1 var(--font-sans); font-variant-numeric: tabular-nums;
+}
+.tlp-tile-react-button, .tlp-tile-comments {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+}
+.tlp-tile-react-button { pointer-events: auto; min-height: 40px; min-width: 40px; padding-inline: 4px; border-radius: 20px; }
+.tlp-tile-react-button span { font-size: 16px; }
+.tlp-tile-comments { min-width: 0; overflow: hidden; white-space: nowrap; }
+.tlp-tile-comments svg { flex-shrink: 0; }
+.tlp-tile-react-button:hover, .tlp-tile-react-button[data-open] { background: rgb(255 255 255 / 20%); }
+.tlp-posts .tlp-tile-cell { container: cell / inline-size; }
+.tlp-tile-cell:has(.tlp-tile-feedback) .tlp-video-duration { bottom: 12px; right: 6px; z-index: 2; pointer-events: none; }
+.tlp-tile-cell:has(.tlp-tile-text) .tlp-tile-feedback { color: var(--ink-2); background: none; padding-top: 0; }
+.tlp-tile-cell:has(.tlp-tile-feedback) .tlp-tile-date { text-align: right; }
+.tlp-tile-cell:has(.tlp-tile-feedback) .tlp-tile-text { padding-bottom: 46px; }
+.tlp-reading .tlp-tile-cell:has(.tlp-tile-feedback) .tlp-tile-text { padding-bottom: 0; }
+.tlp-reading .tlp-tile-cell:has(.tlp-tile-feedback) .tlp-tile-date { min-height: 16px; }
+@container cell (max-width: 180px) {
+  .tlp-tile-cell:has(.tlp-video-duration) .tlp-tile-comments,
+  .tlp-tile-cell:has(.tlp-tile-feedback) .tlp-tile-date span { display: none; }
+  .tlp-tile-feedback { padding-inline: 2px; gap: 1px; font-size: 11px; }
+  .tlp-tile-cell:has(.tlp-tile-feedback) .tlp-video-duration { padding: 2px 4px; font-size: 11px; right: 3px; }
+  .tlp-tile-cell:has(.tlp-tile-feedback) .tlp-video-duration svg { display: none; }
+}
+@container cell (max-width: 112px) {
+  .tlp-tile-comments { display: none; }
+}
+@container cell (max-width: 102px) {
+  .tlp-tile-cell:has(.tlp-tile-feedback) .tlp-video-duration { bottom: 44px; }
 }
