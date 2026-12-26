@@ -19,6 +19,8 @@ export type PostTile = {
   locked?: boolean;
   /** Phase 4: shown on hover. */
   likes_count?: number;
+  reaction_counts?: import("./social").ReactionCounts;
+  viewer_reaction?: import("./social").Reaction | null;
   comments_count?: number;
   cover: {
     /** null when locked: only the blurred placeholder is public. */
@@ -110,6 +112,7 @@ export type FullPost = {
   older_code: string | null;
   /** Phase 4. */
   likes_count: number;
+  reaction_counts?: import("./social").ReactionCounts | null;
   comments_count: number;
   comments: { mode: import("./social").CommentsMode; rule: import("./social").CommentRule | null };
   /** What this visitor has done; null when signed out. */

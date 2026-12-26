@@ -19,6 +19,7 @@ import { Tile } from "@/components/posts/PostsSection";
 import { formatCount } from "@/components/profile/format";
 import ToastHost from "@/components/social/ToastHost";
 import { useFollows } from "@/components/social/useFollows";
+import { useSessionKey } from "@/hooks/useSessionKey";
 import { SEARCH_ROUTE } from "@/routes";
 import type { SearchTag, TaggedPost } from "@/types/discovery";
 import { Hash } from "lucide-react";
@@ -58,6 +59,7 @@ function TagPosts({ name }: { name: string }) {
   const location = useLocation();
   const [cookies] = useCookies(["token"]);
   const token: string | undefined = cookies.token;
+  const session = useSessionKey(token);
   const gate = useSignInGate(token);
   const followFor = useFollows(token, gate.requireAccount);
 
@@ -249,7 +251,7 @@ function TagPosts({ name }: { name: string }) {
       {/* Outside .tlp-tagpage: its container query would hold a fixed overlay. */}
       {code && openHandle && (
         <PostViewer
-          key={name}
+          key={`${name}:${session}`}
           handle={openHandle}
           code={code}
           // Until the tag's posts are here, no arrows rather than the wrong ones.

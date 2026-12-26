@@ -681,16 +681,15 @@ textarea.tlp-edit-input { resize: vertical; min-height: 4.4em; }
 /* Error box (used by PublicProfilePage error state) */
 .tlp-empty { max-width: 960px; margin: 0 auto; background: var(--canvas-2); border: 1px dashed var(--line-1); border-radius: var(--radius-bento); padding: 48px; text-align: center; color: var(--ink-3); font-size: 14px; }
 
-/* The gallery uses the full page width. Keep the identity block centered
-   with the same compact cover for photos and accent washes in every mode. */
+/* The cover, highlights, tabs and posts share the profile’s width. */
 .tlp-page:has(.tlp-profile--gallery) { background: white; }
 .tlp-page:has(.tlp-profile--gallery) .tlp-topbar { background: rgba(255, 255, 255, 0.95); }
 .tlp-profile--gallery .tlp-hero {
-  max-width: 860px; margin-inline: auto; border: none; box-shadow: none;
+  width: 100%; border: none; box-shadow: none;
   overflow: visible; border-radius: 0;
 }
 .tlp-profile--gallery .tlp-banner {
-  height: auto; min-height: clamp(120px, 20cqi, 172px); border-radius: 8px;
+  height: auto; min-height: clamp(120px, 20cqi, 248px); border-radius: 8px;
 }
 /* Let wrapping review notices clear the tools and the overlapping avatar. */
 .tlp-profile--gallery .tlp-banner-note {
@@ -713,8 +712,8 @@ textarea.tlp-edit-input { resize: vertical; min-height: 4.4em; }
 .tlp-profile--gallery .tlp-qr { box-shadow: none; padding: 6px; border: none; border-radius: 0; }
 .tlp-profile--gallery .tlp-actions { grid-area: 2 / 2; justify-content: start; padding: 0; }
 .tlp-profile--gallery .tlp-actions .tlp-btn { border-radius: 8px; box-shadow: none; }
-.tlp-profile--gallery .tlp-actions .tlp-btn:not([aria-label]) { flex: 1; }
-.tlp-profile--gallery .tlp-highlights-band { max-width: 860px; padding-top: 6px; margin: 0 auto 6px; }
+.tlp-profile--gallery .tlp-actions .tlp-btn:not([aria-label]) { flex: 1 1 auto; max-width: 300px; }
+.tlp-profile--gallery .tlp-highlights-band { padding-top: 6px; margin: 0 0 6px; }
 .tlp-profile--gallery .tlp-highlights { justify-content: safe center; }
 .tlp-profile--gallery .tlp-tabs {
   justify-content: center; gap: 36px; border-top: 1px solid var(--line-1); border-bottom: 0; margin-bottom: 8px;

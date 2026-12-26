@@ -26,6 +26,7 @@ import { useCookies } from "react-cookie";
 import { logoutApi } from "@/apis/authentication";
 import { cx } from "@/components/copilot/classes";
 import { Btn, ErrorNote, Skeleton } from "@/components/copilot/ui";
+import { useSessionKey } from "@/hooks/useSessionKey";
 import { useFanSession } from "@/components/fans/useFanSession";
 import HeldMemberships from "@/components/memberships/HeldMemberships";
 import PostPanel from "@/components/posts/PostPanel";
@@ -55,6 +56,7 @@ const TABS: { key: Tab; label: string; Icon: typeof Rss }[] = [
 
 export default function FanHomePage() {
   const { token } = useFanSession();
+  const session = useSessionKey(token);
   const [, , removeCookie] = useCookies(["token"]);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -174,7 +176,7 @@ export default function FanHomePage() {
         </div>
 
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-          {token && tab === "following" && <FeedTab token={token} onFindCreators={() => choose("creators")} />}
+          {token && tab === "following" && <FeedTab key={session} token={token} onFindCreators={() => choose("creators")} />}
           {token && tab === "saved" && <SavedTab token={token} />}
           {token && tab === "purchases" && <Orders token={token} />}
           {tab === "creators" && (

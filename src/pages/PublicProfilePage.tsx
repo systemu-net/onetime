@@ -7,6 +7,7 @@
  * gets the same page with an owner bar and the page's edit controls in place;
  * Preview (`?view=public`) shows it exactly as visitors see it.
  */
+import { PageReactions, useReactions } from '@/components/social/useReactions';
 import PublicProfile, { PrivateProfileCard } from '@/components/profile/PublicProfile';
 import InAppNotice from '@/components/profile/InAppNotice';
 import OwnerBar from '@/components/profile/owner/OwnerBar';
@@ -224,6 +225,8 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
   };
   // Phase 4 asks why in its own words ("to follow @maria", "to comment").
   const requireAccount = (why: string, action: (jwt: string) => Promise<boolean>) => withAccount(why, action);
+
+  const reactions = useReactions(token, requireAccount);
 
   // Following this page, shared by the hero's button and the open post's.
   const pageData = state.status === 'ready' && !isPrivateProfile(state.data) ? state.data : null;
@@ -563,12 +566,14 @@ function ViewerProfile({ handle, token }: { handle: string; token?: string }) {
     </div>
   );
 
+  const profile = <PageReactions.Provider value={reactions}>{page}</PageReactions.Provider>;
+
   // The owner's page carries their tools (save status, preview, settings).
   return ownerPayload && token ? (
     <OwnerPageProvider token={token} payload={ownerPayload} updatePayload={updatePayload}>
-      {page}
+      {profile}
     </OwnerPageProvider>
   ) : (
-    page
+    profile
   );
 }

@@ -9,6 +9,8 @@ import type {
   HeldComment,
   NotificationsPage,
   PostComment,
+  Reaction,
+  ReactionState,
   RepliesPage,
   SavedPost,
 } from "@/types/social";
@@ -26,8 +28,12 @@ export type FollowState = { following: boolean; followers_count: number | null }
 export const followPage = (token: string, handle: string, on: boolean) =>
   call<FollowState>(`${page(handle)}/follow`, { token, method: on ? "POST" : "DELETE" });
 
-export const likePost = (token: string, handle: string, code: string, on: boolean) =>
-  call<{ liked: boolean; likes_count: number }>(`${post(handle, code)}/like`, { token, method: on ? "POST" : "DELETE" });
+export const likePost = (token: string, handle: string, code: string, reaction: Reaction | null) =>
+  call<ReactionState>(`${post(handle, code)}/like`, {
+    token,
+    method: reaction ? "POST" : "DELETE",
+    body: reaction ? json({ reaction }) : undefined,
+  });
 
 export const savePost = (token: string, handle: string, code: string, on: boolean) =>
   call<{ saved: boolean }>(`${post(handle, code)}/save`, { token, method: on ? "POST" : "DELETE" });

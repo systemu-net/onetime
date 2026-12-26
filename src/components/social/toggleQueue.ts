@@ -7,38 +7,23 @@
 // person didn't end on. A failure puts back what the server last agreed to
 // and says so. No React here, so it's unit-tested (toggleQueue.test.ts).
 
-export type Toggle = {
-  /** Flip it (a tap on the button). */
-  toggle: () => void;
-  /** Turn it on or off (a double-tap only ever likes). */
-  set: (on: boolean) => void;
-  /** The server's word from elsewhere (the post loaded again): taken only while idle. */
-  sync: (on: boolean) => void;
-  /** What's shown now. */
-  readonly shown: boolean;
+type Handlers<Value, Result> = {
+  initial: Value;
+  send: (value: Value) => Promise<Result>;
+  onShown: (value: Value) => void;
+  onSettled?: (result: Result, value: Value) => void;
+  onError?: (error: unknown) => void;
 };
 
-export function createToggle<T>({
-  initial,
-  send,
-  onShown,
-  onSettled,
-  onError,
-}: {
-  initial: boolean;
-  /** Ask the server for `on`; resolves with its answer. */
-  send: (on: boolean) => Promise<T>;
-  onShown: (on: boolean) => void;
-  /** Each answer from the server, in order. */
-  onSettled?: (result: T, on: boolean) => void;
-  /** After a failure, once what's shown is back to the server's state. */
-  onError?: (error: unknown) => void;
-}): Toggle {
+// Reactions and binary toggles share the same last-tap-wins queue.
+export function createChoice<Value, Result>({
+  initial, send, onShown, onSettled, onError,
+}: Handlers<Value, Result>) {
   let confirmed = initial;
   let wanted = initial;
   let busy = false;
 
-  const show = (on: boolean) => {
+  const show = (on: Value) => {
     wanted = on;
     onShown(on);
   };
@@ -62,16 +47,12 @@ export function createToggle<T>({
   };
 
   return {
-    toggle: () => {
-      show(!wanted);
-      void flush();
-    },
-    set: (on) => {
+    set: (on: Value) => {
       if (on === wanted) return;
       show(on);
       void flush();
     },
-    sync: (on) => {
+    sync: (on: Value) => {
       if (busy || wanted !== confirmed) return;
       confirmed = on;
       if (on !== wanted) show(on);
@@ -81,6 +62,13 @@ export function createToggle<T>({
     },
   };
 }
+
+export function createToggle<T>(options: Handlers<boolean, T>) {
+  const choice = createChoice(options);
+  return Object.assign(choice, { toggle: () => choice.set(!choice.shown) });
+}
+
+export type Toggle = ReturnType<typeof createToggle>;
 
 /**
  * The count to show beside a toggle: the server's last count, moved by one

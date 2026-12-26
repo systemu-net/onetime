@@ -7,7 +7,8 @@ import CommentComposer from "@/components/social/comments/CommentComposer";
 import CommentsList, { type RequireAccount } from "@/components/social/comments/CommentsList";
 import { useComments } from "@/components/social/comments/useComments";
 import FollowButton, { type FollowControl } from "@/components/social/FollowButton";
-import { plural } from "@/components/social/time";
+import { ReactionPicker, ReactionSummary } from "@/components/social/ReactionPicker";
+import { reactions } from "@/components/social/reactions";
 import { toast } from "@/components/social/toast";
 import { usePostEngagement } from "@/components/social/usePostEngagement";
 import IdentityBadge from "@/components/profile/IdentityBadge";
@@ -91,6 +92,8 @@ export default function PostPanel({
   const share = post.short_url || post.url;
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
   const engagement = usePostEngagement({ post, handle, token, requireAccount });
+  const control = engagement.control;
+  const selected = reactions.find(({ kind }) => kind === control.reaction);
   const open = !post.locked;
   const comments = useComments({
     handle,
@@ -251,15 +254,19 @@ export default function PostPanel({
         <footer className="tlp-viewer-foot">
           <div className="tlp-act-row">
             {open && (
-              <button
-                type="button"
-                className="tlp-act tlp-act--like"
-                aria-pressed={engagement.liked}
-                aria-label={engagement.liked ? "Unlike" : "Like"}
-                onClick={engagement.toggleLike}
-              >
-                <Heart size={24} fill={engagement.liked ? "currentColor" : "none"} />
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="tlp-act tlp-act--like"
+                  aria-pressed={Boolean(selected)}
+                  aria-label={selected ? `Remove ${selected.label} reaction` : "Like"}
+                  onClick={() => control.choose(selected?.kind ?? "heart")}
+                >
+                  {selected && selected.kind !== "heart" ? <span aria-hidden className="tlp-picked">{selected.emoji}</span>
+                    : <Heart size={24} fill={selected ? "currentColor" : "none"} />}
+                </button>
+                {post.reaction_counts && <ReactionPicker control={control} />}
+              </>
             )}
             {commentsOn && (
               <button type="button" className="tlp-act" aria-label="Comment" onClick={openComments}>
@@ -290,9 +297,14 @@ export default function PostPanel({
             )}
           </div>
           {open && (
-            <p className="tlp-likes">
-              {engagement.likes > 0 ? plural(engagement.likes, "like") : ownerView ? "No likes yet" : "Be the first to like this"}
-            </p>
+            <div className="tlp-engagement-summary">
+              <ReactionSummary control={control} owner={ownerView} />
+              {inline && commentsOn && commentsCount > 0 && (
+                <button type="button" className="tlp-comments-open" onClick={openComments}>
+                  {commentsCount.toLocaleString()} {commentsCount === 1 ? "comment" : "comments"}
+                </button>
+              )}
+            </div>
           )}
           {!inline && commentsOn && (
             <button type="button" className="tlp-comments-open" onClick={openComments}>

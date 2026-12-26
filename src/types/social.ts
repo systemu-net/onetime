@@ -9,9 +9,13 @@ export type CommentRule = "open" | "sign_in" | "supporters" | "off" | "locked" |
 /** Who may comment on a post: the creator's choice in the composer. */
 export type CommentsMode = "everyone" | "supporters" | "off";
 
+export type Reaction = "heart" | "thumbs_up" | "smile" | "laugh" | "wow" | "fire";
+export type ReactionCounts = Partial<Record<Reaction, number>>;
+export type ReactionState = { reaction: Reaction | null; reaction_counts: ReactionCounts; likes_count: number };
+
 /** What this visitor has done to a post. */
 /** `owner`: the post is their own (no Follow beside their name). */
-export type ViewerState = { liked: boolean; saved: boolean; following: boolean; owner?: boolean };
+export type ViewerState = { reaction?: Reaction | null; liked: boolean; saved: boolean; following: boolean; owner?: boolean };
 
 export type CommentAuthor = {
   name: string;
