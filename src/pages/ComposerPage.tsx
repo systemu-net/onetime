@@ -1,11 +1,12 @@
 // Text and optional photos. Photos upload the moment they're added; alt text is suggested as they
-// arrive; "Write a caption" asks Claude for one. Post now, schedule it, or keep
+// arrive; caption generation is opt-in. Post now, schedule it, or keep
 // it as a draft. Sharing is available from the post menu on the creator's page.
 //
 // The same page edits a post: /posts/:id/edit.
 import { listTiers } from "@/apis/memberships";
 import { createPost, describePhotos, getPost, PostApiError, PHOTO_ACCEPT, suggestCaption, updatePost } from "@/apis/posts";
 import { VideoStage } from "@/components/posts/composer/VideoStage";
+import { offerCaption, type CaptionDraft } from "@/components/posts/composer/captionDraft";
 import { selectionError } from "@/components/posts/studio/timeline";
 import { MAX_VIDEO_SECONDS, VIDEO_ACCEPT } from "@/components/posts/video";
 import MainLayout from "@/components/layouts/MainLayout";
@@ -23,12 +24,11 @@ import type { CommentsMode } from "@/types/social";
 import { moneyPer } from "@/utils/money";
 import { getCachedUser } from "@/utils/userCache";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
-import { ArrowLeft, ArrowRight, CalendarClock, ChevronDown, Clapperboard, Globe, Heart, ImagePlus, Loader2, Lock, MessageCircle, Sparkles, Trash2, TriangleAlert, X } from "lucide-react";
-import { type DragEvent, type MouseEvent, type ReactNode, lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, CalendarClock, Captions, ChevronDown, Globe, Heart, ImagePlus, Loader2, Lock, MessageCircle, SlidersHorizontal, Sparkles, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
+import { type DragEvent, type MouseEvent, type ReactNode, lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { useCookies } from "react-cookie";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-const VideoStudio = lazy(() => import("@/components/posts/studio/VideoStudio"));
 const MadeForYou = lazy(() => import("@/components/posts/studio/MadeForYou"));
 const CAPTION_LIMIT = 2200;
 const ASPECTS: { value: PostAspect; label: string; ratio: string }[] = [
@@ -90,7 +90,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const editorId = useId();
   const captionId = dialog ? editorId : "caption";
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [studio, setStudio] = useState(false);
+  const [framing, setFraming] = useState(false);
   const [mixed, setMixed] = useState<File[]>();
   const previousMix = useRef<File[]>();
   const [dismissed, setDismissed] = useState("");
@@ -129,7 +129,8 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const [editing, setEditing] = useState<StudioPost | null>(null);
   const [loadingPost, setLoadingPost] = useState(Boolean(editingId));
   const [selected, setSelected] = useState(0);
-  const [caption, setCaption] = useState("");
+  const [draft, setDraft] = useState<CaptionDraft>({ text: "" });
+  const { text: caption, tags = [], pending, previous } = draft;
   const [publicPreview, setPublicPreview] = useState("");
   const [aspect, setAspect] = useState<PostAspect>("4:5");
   const [askSupport, setAskSupport] = useState(false);
@@ -148,11 +149,10 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const [scheduleAt, setScheduleAt] = useState(() => localInputValue(planned ?? new Date(Date.now() + 2 * 3600_000)));
   const [saving, setSaving] = useState<PostStatus | null>(null);
   const [error, setError] = useState<{ message: string; upgrade?: boolean } | null>(null);
-  const [showEmptyError, setShowEmptyError] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [writing, setWriting] = useState(false);
-  const [tags, setTags] = useState<string[]>([]);
+  const captionRequest = useRef<AbortController>();
   const [aiLeft, setAiLeft] = useState<number | null>(null);
   const [aiOff, setAiOff] = useState(false);
   const described = useRef(new Set<number>());
@@ -168,7 +168,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
         setEditing(post);
         load(post.photos);
         post.photos.forEach((photo) => described.current.add(photo.id));
-        setCaption(post.caption ?? "");
+        setDraft({ text: post.caption ?? "" });
         setPublicPreview(post.public_preview ?? "");
         setAspect(post.aspect);
         setAskSupport(post.ask_for_support);
@@ -246,6 +246,11 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
 
   const current: ComposerPhoto | undefined = photos[selected];
   const selection = photos.map(p => p.key).join(":");
+  useEffect(() => {
+    setWriting(false);
+    setDraft(current => current.tags || current.pending ? { text: current.text, previous: current.previous } : current);
+    return () => captionRequest.current?.abort();
+  }, [selection]);
   const suggest = mixed || (selection && selection !== dismissed && uploadsEnabled && !preparing && !problem &&
     photos.every(p => p.file && !p.studioExport && !p.attached && (!p.video || !p.originals) &&
       ["image/png", "image/jpeg", "image/webp", VIDEO_ACCEPT].includes(p.file.type)));
@@ -285,7 +290,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
     setNotice(null);
   };
 
-  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+  const onDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     setDragging(false);
     if (event.dataTransfer.files?.length) onFiles(event.dataTransfer.files);
@@ -294,29 +299,33 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const writeCaption = async () => {
     const ready = photos.filter((p) => photoState(p) === "ready" && p.media).map((p) => p.media!.id);
     if (ready.length === 0) return setError({ message: "Add a photo first, and wait for it to be ready." });
+    const controller = new AbortController();
+    captionRequest.current = controller;
     setWriting(true);
     setError(null);
     try {
-      const suggestion = await suggestCaption(token, ready, caption);
-      setCaption(suggestion.caption);
-      setTags(suggestion.tags);
+      const suggestion = await suggestCaption(token, ready, caption, controller.signal);
+      if (controller.signal.aborted) return;
+      setDraft(current => offerCaption(current, caption, suggestion));
       setAiLeft(suggestion.ai.remaining);
     } catch (err) {
+      if (controller.signal.aborted) return;
       const e = err instanceof PostApiError ? err : null;
       setError({ message: e?.message ?? "Couldn't write a caption right now.", upgrade: e?.upgrade });
     } finally {
-      setWriting(false);
+      if (!controller.signal.aborted) setWriting(false);
     }
   };
 
   const addTag = (tag: string) => {
-    setCaption((text) => (new RegExp(`#${tag}\\b`, "i").test(text) ? text : `${text.trimEnd()}${text.trim() ? " " : ""}#${tag}`));
+    setDraft(({ text, tags }) => ({
+      tags, text: new RegExp(`#${tag}\\b`, "i").test(text) ? text : `${text.trimEnd()}${text.trim() ? " " : ""}#${tag}`,
+    }));
   };
 
   const save = async (target: PostStatus) => {
-    if (saving || confirmDiscard || studio || mixed) return;
+    if (saving || confirmDiscard || mixed) return;
     setError(null);
-    setShowEmptyError(empty);
     if (empty) return;
     if (photos.some((p) => !p.media) || states.includes("uploading")) return setError({ message: "Your upload is still in progress." });
     const scheduledAt = target === "scheduled" ? futureInput(scheduleAt, new Date()) : null;
@@ -356,7 +365,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const dirty = mixed || !empty || scheduling || askSupport || showCount || commentsMode !== "everyone" ||
     audience !== (membersOnly ? "members" : "public") || minTierId !== null || Boolean(publicPreview.trim());
   const cancel = () => {
-    if (saving || confirmDiscard || studio) return;
+    if (saving || confirmDiscard) return;
     if (dialog && dirty) {
       setConfirmDiscard(true);
     } else {
@@ -366,6 +375,13 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
 
   const EditorSurface = dialog ? "div" : Surface;
   const author = (profile ? profile.display_name : user?.name)?.trim() || handle;
+  const suggestions = suggest && (
+    <Suspense fallback={mixed ? <span role="status">Preparing video...</span> : null}>
+      <MadeForYou key={selection} token={token} photos={photos} selected={selected} mixed={mixed}
+        canPost={videoEnabled && uploadsEnabled} disabled={Boolean(saving)} onUse={applySuggestion}
+        onDismiss={() => setDismissed(selection)} />
+    </Suspense>
+  );
   const editor = (
     <div className="min-w-0 space-y-4">
       <EditorSurface className={dialog ? "" : "p-4 sm:p-5"}>
@@ -382,16 +398,16 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
           <label htmlFor={captionId} className={dialog ? "sr-only" : "text-[13px] font-medium"}>
             {photos.length || mixed ? "Caption" : "Post text"}
           </label>
-          <span className={cx("shrink-0 font-mono text-[11px]", caption.length > CAPTION_LIMIT ? "text-coral-d dark:text-coral" : "text-ink-3 dark:text-zinc-400")}>
+          {caption.length > 0 && <span className={cx("shrink-0 font-mono text-[11px]", caption.length > CAPTION_LIMIT ? "text-coral-d dark:text-coral" : "text-ink-3 dark:text-zinc-400")}>
             {caption.length}/{CAPTION_LIMIT}
-          </span>
+          </span>}
         </div>
         <textarea
           id={captionId}
           data-autofocus={dialog || undefined}
-          rows={mixed || photos.length ? 3 : 8}
+          rows={mixed || photos.length ? 3 : 5}
           value={caption}
-          onChange={(e) => setCaption(e.target.value)}
+          onChange={(e) => setDraft({ text: e.target.value, tags, pending })}
           placeholder="What would you like to share?"
           className={dialog
             ? cx(
@@ -431,22 +447,35 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             )}
           </div>
         )}
-        {photos.length > 0 ? !video && (
+        {pending && (
+          <div role="status" className="mt-3 border-l-2 border-violetBrand pl-3 text-sm">
+            <p className="whitespace-pre-wrap break-words">{pending.caption}</p>
+            <div className="mt-1 flex items-center gap-2">
+              <Btn size="sm" variant="soft" onClick={() => setDraft(offerCaption(draft, caption, pending))}>Use caption</Btn>
+              <Btn size="sm" variant="ghost" onClick={() => setDraft({ text: caption, tags })}>Dismiss</Btn>
+            </div>
+          </div>
+        )}
+        {photos.length > 0 ? !video && !aiOff && !problem && !preparing && !pending && (
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <Btn variant="brand" size="sm" onClick={writeCaption} loading={writing} disabled={aiOff || problem || preparing}>
-              {!writing && <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
-              {caption.trim() ? "Write it for me" : "Write a caption"}
+            <Btn variant="ghost" size="sm" className="-ml-2 min-h-10" onClick={writeCaption} loading={writing} disabled={Boolean(saving)}>
+              {!writing && <Sparkles className="size-4 text-violetBrand dark:text-violet-300" aria-hidden="true" />}
+              {caption.trim() ? "Rewrite caption" : "Write a caption"}
             </Btn>
             <span className="text-[12px] text-ink-3 dark:text-zinc-400">
-              {aiOff
-                ? "Suggestions aren't switched on here yet."
-                : aiLeft !== null
-                  ? `${aiLeft} AI ${aiLeft === 1 ? "run" : "runs"} left this month`
-                  : "Uses one AI run. Your words, if any, guide it."}
+              1 AI run{aiLeft !== null && ` · ${aiLeft} left this month`}
             </span>
+            {previous !== undefined && !writing && (
+              <button type="button" aria-label="Undo caption" title="Undo caption" className="ml-auto grid size-10 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10"
+                onClick={() => setDraft({ text: previous })}><Undo2 size={17} /></button>
+            )}
           </div>
         ) : uploadsEnabled && !mixed && (
-          <div
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
+            disabled={Boolean(saving)}
+            title={videoEnabled ? `Up to ${MAX_PHOTOS} clips · MP4 posts up to ${MAX_VIDEO_SECONDS}s, 100 MB` : `Up to ${MAX_PHOTOS} photos`}
             onDragOver={(e) => {
               e.preventDefault();
               setDragging(true);
@@ -454,36 +483,13 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             className={cx(
-              "mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3",
+              "mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-lg border border-dashed p-3 text-sm font-medium transition-colors hover:bg-black/[0.03] dark:hover:bg-white/5",
               dragging ? "border-violetBrand bg-lilac-2/60 dark:bg-violetBrand/20" : "border-dashline dark:border-zinc-700",
             )}
           >
-            <Btn variant="soft" size="sm" onClick={() => fileInput.current?.click()}>
-              <ImagePlus className="h-4 w-4" aria-hidden="true" />
-              {videoEnabled ? "Add photos or videos" : "Add photos"}
-            </Btn>
-            <span className="text-[12px] text-ink-3 dark:text-zinc-400">{videoEnabled ? `Up to ${MAX_PHOTOS} clips · MP4 posts up to ${MAX_VIDEO_SECONDS}s, 100 MB` : `Optional · up to ${MAX_PHOTOS}`}</span>
-          </div>
-        )}
-        {!photos.length && !mixed && (
-          <div className="mt-3">
-            <Btn variant="brand" size="sm" disabled={Boolean(saving) || loadingPost} onClick={() => setStudio(true)}>
-              <Clapperboard size={16} /> Open thin.ly Studio
-            </Btn>
-            {studio && (
-              <Suspense fallback={<span role="status"> Loading Studio...</span>}>
-                <VideoStudio token={token} onClose={() => setStudio(false)}
-                  onAttach={videoEnabled && uploadsEnabled ? (file) => {
-                    const error = add([file], true);
-                    if (error) return error;
-                    setAspect("9:16");
-                    setSelected(0);
-                    setNotice(null);
-                    setStudio(false);
-                  } : undefined} />
-              </Suspense>
-            )}
-          </div>
+            <ImagePlus size={19} className="pointer-events-none text-violetBrand dark:text-violet-300" aria-hidden="true" />
+            {videoEnabled ? "Add photos or videos" : "Add photos"}
+          </button>
         )}
         {tags.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -528,15 +534,9 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
           {current.video ? "Restore original media" : "Restore original photo"}
         </Btn>
       )}
-      {suggest && (
-        <Suspense fallback={<span role="status">Preparing suggestions...</span>}>
-          <MadeForYou key={selection} token={token} photos={photos} selected={selected} mixed={mixed}
-            canPost={videoEnabled && uploadsEnabled} disabled={Boolean(saving)} onUse={applySuggestion}
-            onDismiss={() => { setDismissed(selection); setMixed(undefined); }} />
-        </Suspense>
-      )}
+      {mixed && suggestions}
       {photos.length > 0 && (
-        <Surface className={video ? "!p-3 ring-1 ring-dashline dark:ring-zinc-700" : "p-4 sm:p-5"}>
+        <EditorSurface className={dialog ? "" : "p-4 sm:p-5"}>
           <div
             onDragOver={(e) => {
               if (dragFrom === null) e.preventDefault();
@@ -554,10 +554,10 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
               />
             ) : (
               <>
-                {current && <FocalStage photo={current} aspect={aspect} onFocal={(x, y) => setFocal(current.key, x, y)} />}
+                {current && <FocalStage photo={current} aspect={aspect} framing={framing} onFocal={(x, y) => setFocal(current.key, x, y)} />}
 
-                <div className="mt-3 flex flex-wrap gap-2" role="list" aria-label="Photos in this post">
-                  {photos.map((photo, index) => (
+                <div className="my-2 flex flex-wrap items-center gap-2" role={photos.length > 1 ? "list" : "group"} aria-label="Photos in this post">
+                  {photos.length > 1 && photos.map((photo, index) => (
                     <Thumb
                       key={photo.key}
                       photo={photo}
@@ -584,15 +584,33 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                     <button
                       type="button"
                       onClick={() => fileInput.current?.click()}
-                      className="flex h-[76px] w-[62px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-dashline text-[11px] text-ink-3 transition hover:border-ink/40 dark:border-zinc-700 dark:text-zinc-400"
+                      className={photos.length === 1
+                        ? "flex min-h-10 items-center gap-2 text-[13px] font-medium"
+                        : "flex h-[76px] w-[62px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-dashline text-[11px] text-ink-3 transition hover:border-ink/40 dark:border-zinc-700 dark:text-zinc-400"}
                     >
-                      <ImagePlus className="h-5 w-5" aria-hidden="true" />
-                      Add
+                      <ImagePlus size={18} aria-hidden="true" />
+                      {photos.length === 1 ? "Add photos" : "Add"}
+                    </button>
+                  )}
+                  {photos.length === 1 && (
+                    <button type="button" aria-label="Remove photo 1" title="Remove photo" onClick={() => remove(photos[0].key)}
+                      className="ml-auto -mr-2 grid size-10 place-items-center rounded-full text-ink-3 hover:bg-red-50 hover:text-coral-d dark:text-zinc-400 dark:hover:bg-white/10">
+                      <Trash2 size={17} aria-hidden="true" />
                     </button>
                   )}
                 </div>
-
-                <div className="mt-4 flex flex-wrap items-center gap-2">
+              </>
+            )}
+            {suggestions}
+            {current && !current.video && (
+              <>
+                <button type="button" aria-expanded={framing} onClick={() => setFraming(!framing)}
+                  className="flex min-h-11 w-full items-center gap-2 border-t border-dashline text-[13px] font-medium dark:border-zinc-700">
+                  <SlidersHorizontal size={17} aria-hidden="true" /> Framing
+                  <span className="ml-auto text-ink-3 dark:text-zinc-400">{aspect}</span>
+                  <ChevronDown size={16} className={framing ? "rotate-180" : ""} aria-hidden="true" />
+                </button>
+                {framing && <div className="mb-3 flex flex-wrap items-center gap-2">
                   <span className="text-[12.5px] font-medium text-ink-3 dark:text-zinc-400">Shape</span>
                   {ASPECTS.map((option) => (
                     <button
@@ -605,32 +623,30 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                       {option.label} <span className="opacity-60">{option.value}</span>
                     </button>
                   ))}
-                </div>
+                </div>}
               </>
             )}
 
             {current && !current.video && (
-              <label className="mt-4 block">
-                <span className="flex items-center gap-2 text-[13px] font-medium">
-                  {`Describe photo ${selected + 1} for people who can't see it`}
-                  {current.altSuggested && (
-                    <Pill tone="brand">
-                      <Sparkles className="h-3 w-3" aria-hidden="true" /> Suggested
-                    </Pill>
-                  )}
-                </span>
+              <details className="group border-t border-dashline dark:border-zinc-700">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[13px] font-medium [&::-webkit-details-marker]:hidden">
+                  <Captions size={18} aria-hidden="true" /> Alt text
+                  <span className="ml-auto text-ink-3 dark:text-zinc-400">{current.altSuggested ? "Suggested" : current.altText ? "Added" : "Optional"}</span>
+                  <ChevronDown size={16} className="group-open:rotate-180" aria-hidden="true" />
+                </summary>
                 <textarea
                   rows={2}
                   maxLength={500}
+                  aria-label={`Describe photo ${selected + 1} for people who can't see it`}
                   value={current.altText}
                   onChange={(e) => setAlt(current.key, e.target.value)}
-                  placeholder={photoState(current) === "ready" && !aiOff ? "Writing a description…" : "A person laughing on a beach at sunset"}
+                  placeholder="Describe what’s in this photo"
                   className={`${inputClass} mt-1.5 resize-none`}
                 />
-              </label>
+              </details>
             )}
           </div>
-        </Surface>
+        </EditorSurface>
       )}
     </div>
   );
@@ -667,11 +683,6 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
   const actions = (
     <>
       {notice && <p className="mb-2 text-[12.5px] text-ink-3 dark:text-zinc-400">{notice}</p>}
-      {showEmptyError && empty && (
-        <div className="mb-3">
-          <ErrorNote message={videoEnabled ? "Write a post or add a photo or video." : uploadsEnabled ? "Write a post or add a photo." : "Write some text for your post."} />
-        </div>
-      )}
       {error && (
         <div className="mb-3">
           <ErrorNote message={error.message} upgrade={error.upgrade} />
@@ -711,7 +722,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
         <Btn variant="ghost" onClick={() => setMixed(undefined)}>Discard video draft</Btn>
       ) : <div className={cx("flex flex-wrap items-center gap-2", dialog && "justify-end")}>
         {live ? (
-          <Btn onClick={() => save(status)} loading={saving === status} disabled={preparing || problem}>
+          <Btn onClick={() => save(status)} loading={saving === status} disabled={empty || preparing || problem}>
             Save changes
           </Btn>
         ) : (
@@ -719,7 +730,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             <Btn
               onClick={() => save(scheduling ? "scheduled" : "published")}
               loading={saving === (scheduling ? "scheduled" : "published")}
-              disabled={preparing || problem || (scheduling && capped) || Boolean(saving)}
+              disabled={empty || preparing || problem || (scheduling && capped) || Boolean(saving)}
               className={dialog ? "order-last min-h-11 min-w-24" : ""}
             >
               {scheduling ? "Schedule" : "Post now"}
@@ -735,16 +746,16 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
                   onClick={() => setScheduling(true)}
                   disabled={Boolean(saving) || problem}
                   title="Schedule"
-                  className={dialog ? "min-h-11 !px-3" : ""}
+                  className="min-h-11 !px-3"
                 >
-                  {dialog && <CalendarClock size={17} aria-hidden="true" />}
-                  <span className={dialog ? "max-sm:sr-only" : undefined}>Schedule…</span>
+                  <CalendarClock size={17} aria-hidden="true" />
+                  <span className="sr-only">Schedule…</span>
                 </Btn>
                 <Btn
                   variant="ghost"
                   onClick={() => save("draft")}
                   loading={saving === "draft"}
-                  disabled={Boolean(saving) || states.includes("uploading") || states.includes("failed")}
+                  disabled={empty || Boolean(saving) || states.includes("uploading") || states.includes("failed")}
                   className={dialog ? "order-first mr-auto min-h-11 !px-2" : ""}
                 >
                   {status === "scheduled" ? "Move to drafts" : "Save draft"}
@@ -754,18 +765,32 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
           </>
         )}
         {!editing && !dialog && (
-          <Btn variant="ghost" onClick={cancel} className="ml-auto" disabled={Boolean(saving)}>
-            Cancel
+          <Btn variant="ghost" onClick={cancel} className="ml-auto !px-2" aria-label="Cancel" title="Cancel" disabled={Boolean(saving)}>
+            <X size={18} aria-hidden="true" />
           </Btn>
         )}
       </div>}
     </>
   );
 
+  const tierName = tiers?.find((tier) => tier.id === minTierId)?.name;
+  const audienceLabel = audience === "public" ? "Everyone" : tierName ? `${tierName} and above` : "Members";
+  const supportLabel = askSupport ? (showCount ? "On with count" : "On") : showCount ? "Count only" : "Off";
+  const settings = (
+    <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+      <SettingRow icon={audience === "public" ? <Globe size={18} /> : <Lock size={18} />} label="Audience" value={audienceLabel}>
+        {membersOn && visibility}
+      </SettingRow>
+      <SettingRow icon={<MessageCircle size={18} />} label="Comments" value={COMMENT_OPTIONS.find((option) => option.mode === commentsMode)?.label}>
+        {comments}
+      </SettingRow>
+      <SettingRow icon={<Heart size={18} />} label="Support" value={supportLabel}>
+        {support}
+      </SettingRow>
+    </div>
+  );
+
   if (dialog) {
-    const tierName = tiers?.find((tier) => tier.id === minTierId)?.name;
-    const audienceLabel = audience === "public" ? "Everyone" : tierName ? `${tierName} and above` : "Members";
-    const supportLabel = askSupport ? (showCount ? "On with count" : "On") : showCount ? "Count only" : "Off";
     return (
       <Dialog open onClose={cancel} className="relative z-[110]">
         <DialogBackdrop className="fixed inset-0 bg-ink/45" />
@@ -790,17 +815,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 sm:flex-auto sm:px-6">
               <fieldset disabled={Boolean(saving)} className="flex min-h-full min-w-0 flex-col gap-4 pt-5">
                 {editor}
-                <div className="mt-auto divide-y divide-zinc-100 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-700">
-                  <SettingRow icon={audience === "public" ? <Globe size={18} /> : <Lock size={18} />} label="Audience" value={audienceLabel}>
-                    {membersOn && visibility}
-                  </SettingRow>
-                  <SettingRow icon={<MessageCircle size={18} />} label="Comments" value={COMMENT_OPTIONS.find((option) => option.mode === commentsMode)?.label}>
-                    {comments}
-                  </SettingRow>
-                  <SettingRow icon={<Heart size={18} />} label="Support" value={supportLabel}>
-                    {support}
-                  </SettingRow>
-                </div>
+                <div className="mt-auto border-t border-zinc-200 dark:border-zinc-700">{settings}</div>
               </fieldset>
             </div>
             <footer className="max-h-[60%] shrink-0 overflow-y-auto border-t border-zinc-200 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 dark:border-zinc-700 sm:px-6 [&_[role=alert]]:text-red-900 dark:[&_[role=alert]]:text-coral-2">
@@ -834,7 +849,7 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
             <Link to={myPage} className="mb-2 inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink dark:text-zinc-400">
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Your page
             </Link>
-            <h1 className="font-display text-[32px] font-bold leading-[1.05] tracking-[-0.03em]">
+            <h1 className="font-display text-[32px] font-bold leading-[1.05]">
               {editingId ? "Edit post" : "New post"}
             </h1>
           </div>
@@ -854,14 +869,10 @@ function Composer({ myPage, editingId, at, membersOnly, onClose, onSaved }: Comp
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
             {editor}
             <div className="min-w-0 space-y-4">
-              <Surface className="space-y-3 p-4 sm:p-5">
-                {support}
-                {membersOn ? visibility : (
-                  <p className="text-[12.5px] text-ink-3 dark:text-zinc-400">Everyone who visits your page can see it.</p>
-                )}
-                {comments}
+              <Surface className="!py-2 px-4 sm:px-5">
+                {settings}
+                <div className="border-t border-dashline py-3 dark:border-zinc-700">{actions}</div>
               </Surface>
-              <Surface className="p-4 sm:p-5">{actions}</Surface>
             </div>
           </div>
         )}
@@ -895,66 +906,47 @@ function SettingRow({ icon, label, value, children }: { icon: ReactNode; label: 
 
 // The selected photo, whole, with its focal point: tap where the eye should
 // go. Beside it, how it will look in the grid (4:5) and in the post.
-function FocalStage({ photo, aspect, onFocal }: { photo: ComposerPhoto; aspect: PostAspect; onFocal: (x: number, y: number) => void }) {
-  const box = useRef<HTMLDivElement>(null);
+function FocalStage({ photo, aspect, framing, onFocal }: { photo: ComposerPhoto; aspect: PostAspect; framing: boolean; onFocal: (x: number, y: number) => void }) {
+  const image = useRef<HTMLImageElement>(null);
   const src = photoSrc(photo, "w1080");
   const state = photoState(photo);
   const fx = photo.media?.focal_x ?? 0.5;
   const fy = photo.media?.focal_y ?? 0.5;
-  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const ratio = ASPECTS.find((a) => a.value === aspect)?.ratio ?? "4 / 5";
   const position = `${Math.round(fx * 100)}% ${Math.round(fy * 100)}%`;
 
-  // Where the photo sits inside the box (object-fit: contain), to turn a
-  // click into a point on the photo.
-  const frame = useMemo(() => {
-    const el = box.current;
-    if (!el || !natural) return null;
-    const bw = el.clientWidth;
-    const bh = el.clientHeight;
-    const scale = Math.min(bw / natural.w, bh / natural.h);
-    const w = natural.w * scale;
-    const h = natural.h * scale;
-    return { left: (bw - w) / 2, top: (bh - h) / 2, w, h };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [natural, photo.key]);
-
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (state !== "ready" || !frame || !box.current) return;
-    const rect = box.current.getBoundingClientRect();
-    const x = (event.clientX - rect.left - frame.left) / frame.w;
-    const y = (event.clientY - rect.top - frame.top) / frame.h;
+    if (!framing || state !== "ready" || !image.current?.naturalWidth) return;
+    const rect = image.current.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
     if (x < 0 || x > 1 || y < 0 || y > 1) return;
     onFocal(Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000);
   };
 
   return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px]">
+    <div className={framing ? "grid gap-3 sm:grid-cols-[minmax(0,1fr)_108px]" : ""}>
       <div
-        ref={box}
         onClick={onClick}
         className={cx(
-          "relative flex aspect-[4/5] max-h-[520px] w-full items-center justify-center overflow-hidden rounded-2xl bg-black/[0.04] dark:bg-white/5 sm:aspect-[5/4]",
-          state === "ready" && "cursor-crosshair",
+          "relative flex w-full items-center justify-center overflow-hidden rounded-lg bg-black/[0.04] dark:bg-white/5",
+          framing && state === "ready" && "cursor-crosshair",
         )}
-        title={state === "ready" ? "Tap the part that matters most — it stays in view" : undefined}
+        title={framing && state === "ready" ? "Set the focal point" : undefined}
       >
         {src ? (
-          <img
-            src={src}
-            alt={photo.altText || "Photo being added"}
-            className="max-h-full max-w-full object-contain"
-            onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-          />
+          <div className="relative min-w-0 self-center">
+            <img ref={image} src={src} alt={photo.altText || "Photo being added"} className="block max-h-[min(36dvh,360px)] max-w-full" />
+            {framing && state === "ready" && (
+              <span
+                className="pointer-events-none absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-[0_0_0_2px_rgba(0,0,0,0.35)]"
+                style={{ left: `${fx * 100}%`, top: `${fy * 100}%` }}
+                aria-hidden="true"
+              />
+            )}
+          </div>
         ) : (
-          <Loader2 className="h-6 w-6 animate-spin text-ink-3 dark:text-zinc-400" aria-hidden="true" />
-        )}
-        {state === "ready" && frame && (
-          <span
-            className="pointer-events-none absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-[0_0_0_2px_rgba(0,0,0,0.35)]"
-            style={{ left: frame.left + fx * frame.w, top: frame.top + fy * frame.h }}
-            aria-hidden="true"
-          />
+          <Loader2 className="my-12 h-6 w-6 animate-spin text-ink-3 dark:text-zinc-400" aria-hidden="true" />
         )}
         {state !== "ready" && (
           <div className="absolute inset-x-3 bottom-3 rounded-xl bg-black/60 px-3 py-2 text-[12.5px] text-white">
@@ -965,7 +957,7 @@ function FocalStage({ photo, aspect, onFocal }: { photo: ComposerPhoto; aspect: 
           </div>
         )}
       </div>
-      <div className="flex gap-3 sm:flex-col">
+      {framing && <div className="flex gap-3 sm:flex-col">
         <figure className="w-[96px] sm:w-full">
           <div className="aspect-[4/5] overflow-hidden rounded-lg bg-black/5" style={{ background: photo.media?.dominant_color ?? undefined }}>
             {src && <img src={src} alt="" className="h-full w-full object-cover" style={{ objectPosition: position }} />}
@@ -978,7 +970,7 @@ function FocalStage({ photo, aspect, onFocal }: { photo: ComposerPhoto; aspect: 
           </div>
           <figcaption className="mt-1 text-[11px] text-ink-3 dark:text-zinc-400">In the post</figcaption>
         </figure>
-      </div>
+      </div>}
     </div>
   );
 }

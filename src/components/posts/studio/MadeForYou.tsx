@@ -1,6 +1,6 @@
 import { Btn } from "@/components/copilot/ui";
-import { Download, Film, RotateCcw, SlidersHorizontal, Sparkles, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Download, Film, RotateCcw, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { prepareDraft } from "./automatic";
 import { scenesFor, lengthOf } from "./timeline";
 import VideoStudio, { type StudioDraft } from "./VideoStudio";
@@ -30,6 +30,8 @@ export default function MadeForYou({ token, photos, selected, mixed, canPost, di
   const player = useRef<HTMLVideoElement>(null);
   const [progress, setProgress] = useState(0);
   const [editing, setEditing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const panelId = useId();
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const delay = mixed || photos[0]?.video ? 350 : 1300;
@@ -73,43 +75,52 @@ export default function MadeForYou({ token, photos, selected, mixed, canPost, di
     return issue;
   };
   return (
-    <section className="border-y border-zinc-200 py-3 dark:border-zinc-700" aria-label="Made for you">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold"><Sparkles size={18} className="text-violet-600" /> Made for you</h2>
-          <p className="mt-0.5 text-xs text-ink-3 dark:text-zinc-400">Capture the moment. We will make it worth sharing.</p>
-        </div>
+    <section className="border-t border-zinc-200 dark:border-zinc-700" aria-label="Made for you">
+      {!mixed && <div className="flex items-center">
+        <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={() => {
+          if (expanded) player.current?.pause();
+          setExpanded(!expanded);
+        }} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left text-[13px] font-medium">
+          <Sparkles size={18} className="shrink-0 text-violetBrand dark:text-violet-300" aria-hidden="true" />
+          <span>Made for you</span>
+          <span className="ml-auto text-right text-xs font-normal text-ink-3 dark:text-zinc-400">
+            {showPhoto ? (movie ? "5 looks & video" : "5 looks") : movie ? "Video ready" : error ? "Video unavailable" : "Creating video…"}
+          </span>
+          <ChevronDown size={16} className={`shrink-0 ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
         <button type="button" title="Dismiss suggestions" aria-label="Dismiss suggestions" onClick={onDismiss}
-          className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-black/5"><X size={17} /></button>
-      </div>
-      {showPhoto && <PhotoChoices key={photo.key} url={showPhoto} subject={photo.subject}
-        onChoose={file => { if (file) use(file); }} />}
-      <div className={`flex items-center gap-3 ${showPhoto ? "mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-700" : ""}`}>
-        {movie ? (
-          <video ref={player} aria-label="Suggested video" src={movie.url + "#t=0.25"} controls playsInline preload="metadata"
-            className="aspect-[9/16] w-[36%] max-w-[138px] shrink-0 rounded-md bg-black" />
-        ) : (
-          <div className="grid size-12 shrink-0 place-items-center rounded-md bg-violet-50 text-violet-700">
-            <Film size={22} />
-          </div>
-        )}
-        <div className="min-w-0 flex-1 text-sm">
-          <p className="font-semibold" role="status">{movie ? "Your highlight video" : error ? "Video unavailable" : "Creating highlights..."}</p>
-          {draft && <p className="text-xs text-ink-3 dark:text-zinc-400">{seconds}s · 9:16 · 720p</p>}
-          {!movie && !error && <progress className="w-full accent-violet-600" aria-label="Creating video" max={1} value={progress} />}
-          {error && <p role="alert" className="break-words text-xs">{error}</p>}
-          <div className="mt-2 flex flex-wrap items-center gap-1">
-            {movie && postable && <Btn size="sm" disabled={disabled} onClick={() => use(movie.file)}>Use video</Btn>}
-            {movie && <a href={movie.url} download="highlights.mp4" aria-label="Download highlights" title="Download highlights"
-              className="grid size-10 place-items-center rounded-full hover:bg-black/5"><Download size={17} /></a>}
-            {draft && (movie || error) && <button type="button" title="Edit in Studio" aria-label="Edit in Studio" disabled={disabled}
-              className="flex min-h-10 items-center gap-1 px-1 text-xs font-medium" onClick={() => { player.current?.pause(); setEditing(true); }}>
-              <SlidersHorizontal size={16} /> Edit
-            </button>}
-            {error && !movie && <button type="button" className="flex min-h-10 items-center gap-1 text-xs font-medium"
-              onClick={() => { setError(""); setDraft(undefined); setProgress(0); setRetry(n => n + 1); }}>
-              <RotateCcw size={15} /> Retry
-            </button>}
+          className="-mr-2 ml-1 grid size-10 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-black/5 dark:text-zinc-400"><X size={16} /></button>
+      </div>}
+      <div id={panelId} hidden={!mixed && !expanded} className="py-3">
+        {showPhoto && <PhotoChoices key={photo.key} url={showPhoto} subject={photo.subject} disabled={disabled}
+          onChoose={file => { if (file) use(file); }} />}
+        <div className={`flex items-center gap-3 ${showPhoto ? "mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-700" : ""}`}>
+          {movie ? (
+            <video ref={player} aria-label="Suggested video" src={movie.url + "#t=0.25"} controls playsInline preload="metadata"
+              className="aspect-[9/16] w-[36%] max-w-[138px] shrink-0 rounded-md bg-black" />
+          ) : (
+            <div className="grid size-12 shrink-0 place-items-center rounded-md bg-violet-50 text-violet-700">
+              <Film size={22} />
+            </div>
+          )}
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-semibold" role="status">{movie ? "Your highlight video" : error ? "Video unavailable" : "Creating highlights..."}</p>
+            {draft && <p className="text-xs text-ink-3 dark:text-zinc-400">{seconds}s · 9:16 · 720p</p>}
+            {!movie && !error && <progress className="w-full accent-violet-600" aria-label="Creating video" max={1} value={progress} />}
+            {error && <p role="alert" className="break-words text-xs">{error}</p>}
+            <div className="mt-2 flex flex-wrap items-center gap-1">
+              {movie && postable && <Btn size="sm" disabled={disabled} onClick={() => use(movie.file)}>Use video</Btn>}
+              {movie && <a href={movie.url} download="highlights.mp4" aria-label="Download highlights" title="Download highlights"
+                className="grid size-10 place-items-center rounded-full hover:bg-black/5"><Download size={17} /></a>}
+              {draft && (movie || error) && <button type="button" title="Edit in Studio" aria-label="Edit in Studio" disabled={disabled}
+                className="flex min-h-10 items-center gap-1 px-1 text-xs font-medium" onClick={() => { player.current?.pause(); setEditing(true); }}>
+                <SlidersHorizontal size={16} /> Edit
+              </button>}
+              {error && !movie && <button type="button" className="flex min-h-10 items-center gap-1 text-xs font-medium"
+                onClick={() => { setError(""); setDraft(undefined); setProgress(0); setRetry(n => n + 1); }}>
+                <RotateCcw size={15} /> Retry
+              </button>}
+            </div>
           </div>
         </div>
       </div>

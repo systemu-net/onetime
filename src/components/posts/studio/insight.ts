@@ -32,23 +32,6 @@ export function inspect(pixels: Uint8ClampedArray, w: number, h: number): Insigh
   };
 }
 
-export function looks(info: Insight, subject: string, avatar: boolean) {
-  const portrait = avatar || subject === "portrait";
-  const preserve = ["gameplay", "artwork"].includes(subject) && !avatar;
-  const lift = clamp((126 - info.light) * 0.4, -20, 25);
-  const contrast = clamp((58 - info.contrast) / 160, -0.05, 0.18);
-  const vibrance = info.color < 70 ? 0.12 : 0.03;
-  return [
-    { name: lift > 10 ? "Brighten" : lift < -10 ? "Soft light" : "Balanced", lift, contrast, saturation: 1 + vibrance / 2, crop: 0 },
-    {
-      name: portrait ? "Professional" : preserve ? "Vivid" : subject === "food" ? "Food close-up" : subject === "product" ? "Showcase" : "Spotlight",
-      lift: lift + (portrait ? 7 : 0), contrast: contrast + (portrait ? 0.06 : 0.14),
-      saturation: portrait ? 0.94 : 1 + vibrance + 0.1, crop: avatar ? 1 : preserve ? 0 : 4 / 5,
-    },
-  ];
-}
-export type Look = ReturnType<typeof looks>[number];
-
 export function framing(w: number, h: number, focus: Insight, ratio: number) {
   if (!ratio) return { x: 0, y: 0, width: w, height: h };
   const width = Math.min(w, h * ratio);

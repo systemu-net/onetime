@@ -126,9 +126,9 @@ export const describePhotos = (token: string, photoIds: number[]) =>
     body: json({ photo_ids: photoIds }),
   });
 
-export const suggestCaption = (token: string, photoIds: number[], notes: string) =>
+export const suggestCaption = (token: string, photoIds: number[], notes: string, signal?: AbortSignal) =>
   call<{ caption: string; tags: string[]; ai: { remaining: number; limit: number } }>("/api/v1/posts/caption", {
-    token,
+    token, signal,
     method: "POST",
     body: json({ photo_ids: photoIds, notes }),
   });
